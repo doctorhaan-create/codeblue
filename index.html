@@ -157,7 +157,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     <div class="traces">
       <div class="trace"><span class="tlabel" style="color:var(--ecg)">II</span><span class="rname" id="rname"></span><canvas id="ecg"></canvas></div>
       <div class="trace"><span class="tlabel" style="color:var(--abp)">ABP</span><span class="rname" id="abpOff" style="color:var(--mute)">A-line 없음</span><canvas id="abp"></canvas></div>
-      <div class="trace"><span class="tlabel" style="color:var(--co2)">CO₂</span><canvas id="cap"></canvas></div>
+      <div class="trace"><span class="tlabel" style="color:var(--co2)">CO₂</span><span class="rname" id="capOff" style="color:var(--mute)"></span><canvas id="cap"></canvas></div>
     </div>
     <div class="vitals">
       <div class="v hr"><span class="k" id="hrK">HR</span><span class="n" id="hr">---</span></div>
@@ -207,6 +207,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
         <button id="bIo">IO<small>약 10초</small></button>
         <button id="bCline">C-line<small>약 3분</small></button>
         <button id="bAline">A-line<small>약 1분</small></button>
+        <button id="bCapno">Capnography<small>EtCO₂ 센서</small></button>
       </div>
       <div class="kbd" id="accessV">IV/IO 없음</div>
       <div class="row" id="txAction"></div>
@@ -443,8 +444,8 @@ const RDESC = { vf:'VF — 불규칙하고 형태 없는 파형, QRS 구분 불�
 // One-shot treatments: [id, label, tab]. 'med' items need IV/IO access.
 const TX = [
   ['press','Direct pressure · packing','action'], ['tq','Tourniquet','action'],
-  ['needle','Needle decompression','action'], ['pericardio','Pericardiocentesis','action'], ['binder','Pelvic binder','action'],
-  ['cacl','CaCl₂ 10% 10 mL','med'], ['bicarb','NaHCO₃ 50 mEq','med'], ['mg','MgSO₄ 2 g','med'],
+  ['needle','Needle decompression','action'], ['ctube','Finger thoracostomy / chest tube','action'], ['pericardio','Pericardiocentesis','action'], ['binder','Pelvic binder','action'],
+  ['ca','Calcium gluconate 10% 30 mL','med'], ['insulin','RI 10 U + D50W 50 mL','med'], ['bicarb','NaHCO₃ 50 mEq','med'], ['mg','MgSO₄ 2 g','med'],
   ['d50','D50W 50 mL','med'], ['txa','Tranexamic acid 1 g','med'], ['tpa','Thrombolysis (tPA)','med'], ['metop','Metoprolol 5 mg IV','med'], ['digoxin','Digoxin 0.25 mg IV','med'],
 ];
 const TXL = Object.fromEntries(TX.map(([id, l]) => [id, l]).concat([['mtp', 'MTP 활성화']]));
@@ -471,10 +472,10 @@ const SCEN = {
     vig:'58세 남자. ESRD로 투석 중인데 최근 2회 빠짐. 전신 쇠약으로 내원, 처치실에서 의식 소실, 맥박 없음. 아직 모니터 없음.',
     hx:'보호자: 지난주 투석을 2번 빠짐. 이틀 전부터 손발이 저리고 힘이 빠진다고 함. 과일을 많이 먹었음.',
     pe:'좌측 전완 AV fistula, thrill 촉지. 요독 냄새, 전신 부종. 외상 없음, 양측 호흡음 동일.',
-    clue:'VBGA: pH 7.06, K 8.4, HCO₃ 11. POCUS: 심장 수축 거의 없음, 심낭삼출 없음.', causeHunt:true,
-    fix:['cacl','bicarb'], fixWhy:'투석 누락 + AV fistula + 넓은 QRS — 고칼륨혈증. CaCl₂로 심근 안정화, NaHCO₃로 K를 세포 안으로.',
-    goal:'Epi + CaCl₂ + NaHCO₃ 투여 후 약 30초 지나 ROSC.',
-    tick(s){ if (!s.roscAt && s.tx.cacl != null && s.tx.bicarb != null && s.epi.length) s.roscAt = s.t + 30; } },
+    clue:'VBGA: pH 7.06, K 8.4, HCO₃ 11, glucose 132. POCUS: 심장 수축 거의 없음, 심낭삼출 없음.', causeHunt:true, hyperK:true,
+    fix:['ca','insulin','bicarb'], fixWhy:'투석 누락 + AV fistula + 넓은 QRS — 고칼륨혈증. Calcium gluconate로 심근 안정화, insulin + 포도당과 NaHCO₃(산증)로 K를 세포 안으로.',
+    goal:'Epi + calcium gluconate 10% 30 mL + RI 10 U·D50W 50 mL 투여 후 약 30초 지나 ROSC. pH 7.06 산증이라 NaHCO₃ 50 mEq도 함께. ROSC 후 혈당 감시와 응급 투석 의뢰.',
+    tick(s){ if (!s.roscAt && s.tx.ca != null && s.tx.insulin != null && s.epi.length) s.roscAt = s.t + 30; } },
   tension: { name:'4. PEA — 긴장성 기흉', rhythm:'pea_narrow', roscHr:118,
     vig:'32세 남자. 오토바이 사고, 좌측 흉부 손상. 현장 삽관 후 bagging 상태로 도착, 소생실 침대로 옮기는 중 bagging 저항이 커지다가 맥박 소실. 아직 모니터 없음.',
     hx:'구급대원: 오토바이 단독 사고, 좌측 가슴을 핸들에 부딪힘. 이송 중 bagging이 점점 뻑뻑해지고 SpO₂가 떨어짐.',
@@ -483,7 +484,8 @@ const SCEN = {
     fix:['needle'], fixWhy:'흉부 외상 + 한쪽 호흡음 소실 + 기관 편위 + 경정맥 확장 — 긴장성 기흉. 영상 기다리지 말고 즉시 감압.',
     goal:'Needle decompression 후 약 10초 지나 ROSC.',
     start(s){ s.airway = true; s.bag = true; s.access = 'iv'; },
-    tick(s){ if (!s.roscAt && s.tx.needle != null) s.roscAt = s.t + 10; } },
+    tension:true,
+    tick(s){ if (!s.roscAt && (s.tx.needle != null || s.tx.ctube != null)) s.roscAt = s.t + 10; } },
   torsades: { name:'5. Torsades — 저마그네슘', rhythm:'torsades', roscHr:92,
     vig:'45세 여자. 알코올 사용장애, 3일간 설사. 내원 시 QTc 590 ms. 채혈 중 갑자기 의식 소실. 아직 모니터 없음.',
     hx:'보호자: 3일간 하루 10번 넘게 설사, 매일 소주 2병. 어제 동네 병원에서 구토로 ondansetron 주사, 폐렴으로 levofloxacin 복용 중.',
@@ -579,6 +581,7 @@ SCEN.afhf = { name:'13. AF RVR + HFrEF — amiodarone', rhythm:'af', perf:true, 
   onShock(s){ if (SHOCKABLE(s.rhythm)) rosc(s); } };
 // A rate-control drug that drops the pressure turns stable AF into unstable AF (needs cardioversion).
 function worsen(drug){ S.bp = '78/44'; S.stableAt = null; hidden(S, `${drug} 후 혈압 78/44 — 불안정 AF`); msg('혈압이 78/44로 떨어졌습니다. 의식이 처집니다.'); }
+['asys', 'hyperk', 'brady', 'chb'].forEach(k => { SCEN[k].ward = true; });
 function stabilize(s, delay){ if (s.stableAt == null) s.stableAt = s.t + delay; }
 
 let S, speed = 1, frozen = true, lastReal = 0, AC = null;
@@ -590,13 +593,13 @@ function fresh(key){
   S = { key, sc, t:0, cpr:false, started:false, monitor:false, padT:null, rhythm:sc.rhythm, vfAmp:1, cprTime:0, pauseStart:0, pauses:[], cycleStart:0,
     charged:false, charging:0, shocks:0, epi:[], amio:0, lido:0, tx:{}, airway:false, checks:0, log:[], flags:{}, ended:false,
     firstShockT:null, roscAt:null, roscT:null, etco2:3, nextBeat:0, seen:{}, lastSeen:null, justShocked:false, pulsedAt:null, tutUsed:false,
-    aline:false, alinePending:null, bloodPending:[], access:null, accessPending:null, cline:false, bag:false, vent:false, airwayT:null, vs:{ rr:14, tv:500, peep:5, fio2:.4 }, fluidML:0, prbcU:0,
+    capno: !sc.ward, capnoAt: null, aline:false, alinePending:null, bloodPending:[], access:null, accessPending:null, cline:false, bag:false, vent:false, airwayT:null, vs:{ rr:14, tv:500, peep:5, fio2:.4 }, fluidML:0, prbcU:0,
     bp:sc.bp, bradyHr:36, sync:false, energy:+$('energy').value, chargedJ:0, sed:null, syncFail:false, escHr:32, mechT:null, tcp:{ on:false, rate:+$('tcpRate').value, mA:+$('tcpMa').value },
     adeno:0, adenoT:null, dilt:0, atro:0, atroT:null, vagal:false, stableAt:null, pauseFrom:0, pauseUntil:0, pulseT:null, initShockable:SHOCKABLE(sc.rhythm) };
   sc.start && sc.start(S);
   frozen = true;
   $('bRun').textContent = '시작'; $('bRun').classList.add('primary');
-  $('vig').textContent = sc.vig;
+  $('vig').textContent = (sc.ward ? '[병동] ' : '[응급실·소생실] ') + sc.vig;
   for (const k of ['hx','pe','clue']) { const el = $('c-' + k); el.hidden = true; el.textContent = CLUE_LABEL[k] + ' — ' + sc[k]; }
   msg('시작을 누르면 code가 시작됩니다. 첫 행동은 직접 정하세요.');
   $('log').innerHTML = '';
@@ -709,7 +712,7 @@ function abpV(tt){
     : dia + (sys - dia) * Math.exp(-(ph - up) * 3.2 / k) + 6 * Math.exp(-((ph - .36 * k) ** 2) / .0006);
 }
 function capV(tt){
-  const vent = S.bag || S.vent || !arrest();
+  const vent = S.capno && (S.bag || S.vent || !arrest());
   if (!vent) return 0;
   const per = S.vent ? 60 / S.vs.rr : (S.airway || !arrest()) ? 6 : 8, ph = (tt % per) / per;
   const shape = ph < .05 ? ph/.05 : ph < .45 ? 1 + (ph-.05)*.2 : ph < .5 ? (1.08)*(1-(ph-.45)/.05) : 0;
@@ -754,6 +757,7 @@ function tick(dt){
   if (S.cpr) S.cprTime += dt;
   if (S.charging > 0) { S.charging -= dt; if (S.charging <= 0) { S.charged = true; beep(1200,.5); msg('충전 완료 — 압박 중지 후 Shock'); } }
   S.sc.tick && S.sc.tick(S);
+  if (S.capnoAt != null && S.t >= S.capnoAt) { S.capnoAt = null; S.capno = true; log('Capnography 도착·연결 — EtCO₂ 파형 표시'); }
   if (S.alinePending != null && S.t >= S.alinePending) { S.alinePending = null; S.aline = true; log('A-line 확보 완료 — 동맥압 파형 표시'); }
   for (const b of S.bloodPending.filter(b => S.t >= b.at)) {
     S.prbcU += b.units; S.bloodPending.splice(S.bloodPending.indexOf(b), 1);
@@ -804,7 +808,10 @@ function render(){
   else if (S.cpr) { $('hrK').textContent = 'CPR'; hrEl.textContent = '110'; }
   else { $('hrK').textContent = 'HR';
     const r = S.rhythm; hrEl.textContent = r==='vf'||r==='torsades' ? '---' : r==='vt' ? '190' : r==='asystole' ? '0' : r==='pea_wide' ? '36' : r==='pea_narrow' ? '124' : r==='svt' ? '188' : r==='vtp' ? '170' : (r==='brady'||r==='chb') && captured() ? S.tcp.rate : r==='brady' ? S.bradyHr : r==='chb' ? S.escHr : r==='af' ? Math.round((S.afHr || 148) - 2 + 8 * Math.sin(S.t * 1.7)) : r==='afrate' || r==='stable' ? S.sc.stableHr : S.sc.roscHr; }
-  $('co2').textContent = S.started || !arrest() ? Math.round(S.etco2) : '--';
+  $('co2').textContent = S.capno && (S.started || !arrest()) ? Math.round(S.etco2) : '--';
+  $('capOff').textContent = S.capno ? '' : S.capnoAt != null ? `장비 도착까지 ${Math.ceil(S.capnoAt - S.t)}초` : 'EtCO₂ 없음 (병동)';
+  $('bCapno').disabled = S.capno || S.capnoAt != null;
+  $('bCapno').firstChild.textContent = S.capno ? 'EtCO₂ 연결됨' : S.capnoAt != null ? '장비 오는 중' : 'Capnography 요청';
   $('vT').textContent = fmt(S.t);
   const cyc = $('vCyc'); cyc.className = 'n';
   if (S.cpr) { $('cycK').textContent = 'CPR cycle'; const rem = 120 - (S.t - S.cycleStart);
@@ -950,16 +957,19 @@ function coach(){
     if (S.charged) return { id:'bDisarm', what:'Disarm', why:'Non-shockable rhythm이니 충전을 해제합니다.' };
     if (r === 'asystole') return { id:'bCPR', what:'즉시 압박 재개', why:'Asystole은 non-shockable. Pulse check 없이 바로 압박하고, epi는 가능한 한 빨리.' };
     if (S.pulsedAt !== S.pauseStart) return { id:'bPulse', what:'Pulse check', why: r === 'rosc'
-      ? (S.aline ? 'A-line에 박동성 파형이 보입니다. ROSC — 맥박으로 확인합니다.' : 'Organized rhythm이 보이고 EtCO₂가 올랐습니다. ROSC 가능성 — 10초 안에 맥박 확인.')
+      ? (S.aline ? 'A-line에 박동성 파형이 보입니다. ROSC — 맥박으로 확인합니다.' : S.capno ? 'Organized rhythm이 보이고 EtCO₂가 올랐습니다. ROSC 가능성 — 10초 안에 맥박 확인.' : 'Organized rhythm이 보입니다. 10초 안에 맥박 확인 — 있으면 ROSC, 없으면 PEA.')
       : 'Organized rhythm이 보입니다. 10초 안에 맥박 확인 — 없으면 PEA.' };
     return { id:'bCPR', what:'압박 재개', why:'맥박 없음 = PEA. Non-shockable 경로: 압박, epi, 가역적 원인 교정.' };
   }
   const rem = 120 - (S.t - S.cycleStart), seen = S.lastSeen, le = S.epi[S.epi.length-1];
   if (rem <= 0) return { id:'bCPR', what:'압박 중지 · rhythm check', why:'2분이 지났습니다. 압박자를 교대하면서 rhythm check, 10초 안에.' };
   if (seen == null) return { id:'bCPR', what:'압박 중지 · rhythm 확인', why:'패드를 붙였으면 바로 rhythm을 확인해 shock 여부를 정합니다.' };
-  if (!arrest()) return { id:null, what:'압박 유지 — EtCO₂ 급상승', why:`EtCO₂가 갑자기 40 가까이 올랐습니다. ROSC 가능성. ${fmt(rem)} 뒤 rhythm check 때 맥박 확인.` };
+  if (S.sc.tension && S.tx.needle != null && S.tx.ctube == null) return { id:'tx-ctube', what:'Finger thoracostomy / chest tube', why:'Needle은 임시 조치라 꺾이거나 막히고, 흉벽이 두꺼우면 흉강에 닿지 않습니다. 같은 쪽 5번째 늑간 중액와선에서 확정적으로 감압합니다. 환기는 손 bagging으로 순응도를 느끼며 유지합니다.' };
+  if (!arrest()) return S.capno ? { id:null, what:'압박 유지 — EtCO₂ 급상승', why:`EtCO₂가 갑자기 40 가까이 올랐습니다. ROSC 가능성. ${fmt(rem)} 뒤 rhythm check 때 맥박 확인.` }
+    : { id:null, what:'고품질 압박 유지', why:`EtCO₂가 없어 ROSC를 미리 알 수 없습니다. ${fmt(rem)} 뒤 rhythm check 때 맥박으로 확인합니다.` };
   if (!S.bag && !S.vent) return { id:'bBag', what:'Ambu bagging 시작', why: S.airway ? '삽관 상태 — 6초마다 1회, 압박과 비동기로.' : 'BVM 30:2, 1초에 걸쳐 가슴이 오를 만큼만.' };
   if (!S.access && !S.accessPending) return { id:'bIv', what:'IV line 확보 (안 되면 IO)', why:'압박을 멈추지 않고 약물 경로를 확보합니다. 말초 IV가 어려우면 IO.' };
+  if (S.sc.ward && !S.capno && S.capnoAt == null) return { id:'bCapno', what:'Capnography 요청', why:'병동에는 실시간 EtCO₂가 없습니다. 중환자실·마취과에 장비를 일찍 요청해 압박 질과 ROSC를 볼 수 있게 합니다. 도착 전에는 pulse check에 의존합니다.' };
   const epiDue = !S.sc.trauma && ((le == null && (!SHOCKABLE(seen) || S.shocks >= 2)) || (le != null && S.t - le >= 180));
   if (epiDue && !S.access) return { id:null, what:'IV 확보 중 — 확보되면 epi', why:'확보될 때까지 압박의 질에 집중합니다.' };
   if (epiDue) return { id:'bEpi', what:'Epinephrine 1 mg', why: le != null ? `마지막 투여 후 ${fmt(S.t - le)}. 3–5분마다 반복합니다.` : SHOCKABLE(seen) ? '2번째 shock 후 CPR 중에 첫 epi를 줍니다.' : 'Non-shockable rhythm은 epi를 가능한 한 빨리 줍니다.' };
@@ -975,7 +985,7 @@ function coach(){
   if (SHOCKABLE(seen) && S.energy < 120 && rem < 20) return { id:'energy', what:'에너지 200 J', why:'다음 shock 전에 defibrillation 에너지(120–200 J)로 맞춰 둡니다.' };
   if (SHOCKABLE(seen) && !S.charged && S.charging <= 0 && rem < 15) return { id:'bCharge', what:'압박 중 미리 충전', why:'Rhythm check 직전에 충전해 두면 shock까지 hands-off가 짧아집니다.' };
   if (!S.airway && S.t > 240) return { id:'bAir', what:'Intubation 고려', why:'압박을 멈추지 않고 ETI. 이후 연속 압박, 6초마다 1회 환기.' };
-  if (S.airway && !S.vent && S.t - (S.airwayT ?? 0) > 20) return { id:'bVent', what:'Ventilator 연결', why:'Bagging 대신 ventilator로 일정하게 환기할 수 있습니다. CPR 중에는 RR 10, FiO₂ 1.0.' };
+  if (S.airway && !S.vent && !S.sc.tension && S.t - (S.airwayT ?? 0) > 20) return { id:'bVent', what:'Ventilator 연결', why:'Bagging 대신 ventilator로 일정하게 환기할 수 있습니다. CPR 중에는 RR 10, FiO₂ 1.0.' };
   if (S.vent && S.vs.rr !== 10) return { id:'ventRR', set:10, what:'Vent RR 10', why:'CPR 중에는 6초마다 1회. 과환기는 흉강내압을 올려 정맥 환류를 줄입니다.' };
   if (S.vent && S.vs.fio2 < 1) return { id:'ventFio2', set:'1', what:'FiO₂ 1.0', why:'Arrest 중에는 최대 농도 산소를 줍니다.' };
   return { id:null, what:'고품질 압박 유지', why:`100–120/min, 5–6 cm, 완전 이완. ${fmt(rem)} 뒤 rhythm check.` };
@@ -1212,6 +1222,10 @@ function treat(id, label){
     log(label + (S.rhythm === 'af' || S.rhythm === 'svt' ? ' — rate control' : ' — 적응증 없음'), S.rhythm === 'af' || S.rhythm === 'svt' ? 'good' : 'warn');
     if (S.rhythm === 'af') S.sc.onRate && S.sc.onRate(S);
   }
+  else if (id === 'insulin') log(label + (S.sc.hyperK ? ' — K를 세포 안으로, 이후 1시간 혈당 감시' : ' — 고칼륨혈증 근거 없음, 저혈당 위험'), S.sc.hyperK ? 'good' : 'warn');
+  else if (id === 'ca') log(label + (S.sc.hyperK ? ' — 심근 안정화(CaCl₂ 대신 gluconate는 3배 용량)' : ''), S.sc.hyperK ? 'good' : 'info');
+  else if (id === 'ctube' && !S.sc.tension) log(label + ' — 기흉 근거 없음', 'warn');
+  else if (id === 'ctube') log(label + (S.tx.needle != null ? ' — needle 후 확정적 감압' : ' — needle 없이 바로 확정적 감압'), 'good');
   else if (id === 'binder' && !S.sc.pelvic) log(label + ' — 골반 손상 근거 없음', 'warn');
   else if ((id === 'press' || id === 'tq') && !S.sc.extBleed) log(label + ' — 외부 출혈 없음', 'warn');
   else if (id === 'press') log('Direct pressure — 상처에 거즈 packing 후 강하게 압박', 'good');
@@ -1235,6 +1249,14 @@ function access(kind){
   else log(`${label} 시도`);
   msg(`${label} 확보 중… (약 ${dur}초)`);
 }
+// Ward codes have no real-time EtCO₂: the sensor comes with the ICU/anaesthesia team a few minutes after the call.
+function capnography(){
+  if (!live()) return;
+  if (S.capno || S.capnoAt != null) { msg(S.capno ? '이미 EtCO₂가 연결되어 있습니다.' : '장비가 오는 중입니다.'); return; }
+  S.capnoAt = S.t + 180;
+  log('Capnography 장비 요청 (중환자실·마취과) — 약 3분 뒤 도착', 'good');
+  msg('EtCO₂ 장비를 요청했습니다. 도착 전까지는 pulse check로 ROSC를 확인합니다.');
+}
 function aline(){
   if (!live()) return;
   if (S.aline || S.alinePending != null) { msg(S.aline ? '이미 A-line이 있습니다.' : 'A-line 확보 중입니다.'); return; }
@@ -1255,7 +1277,9 @@ function vent(){
   if (!live()) return;
   if (!S.airway) { msg('먼저 삽관해야 ventilator를 연결할 수 있습니다.'); return; }
   S.vent = !S.vent;
-  if (S.vent) { S.bag = false; S.ventT = S.t; log(`Ventilator 연결 — RR ${S.vs.rr}, TV ${S.vs.tv} mL, PEEP ${S.vs.peep}, FiO₂ ${S.vs.fio2}`); }
+  if (S.vent) { S.bag = false; S.ventT = S.t;
+    const undrained = S.sc.tension && S.tx.needle == null && S.tx.ctube == null;
+    log(`Ventilator 연결 — RR ${S.vs.rr}, TV ${S.vs.tv} mL, PEEP ${S.vs.peep}, FiO₂ ${S.vs.fio2}` + (undrained ? ' — 감압 전 양압 환기·PEEP는 긴장을 악화' : S.sc.tension && S.rhythm !== 'rosc' ? ' — arrest 중에는 손 bagging으로 순응도를 느끼는 편이 안전' : ''), undrained ? 'warn' : 'info'); }
   else log('Ventilator 분리');
 }
 function fluid(ml, kind){
@@ -1320,6 +1344,8 @@ function endCode(outcome){
     else if (Math.min(...ctl) > 60) fb.push({ t:Math.min(...ctl), text:`첫 지혈까지 ${fmt(Math.min(...ctl))} — 압박과 동시에 바로`, type:'warn' });
     if (ctl.length && S.tx.tq == null) fb.push({ t:S.t, text:'박동성 사지 출혈 — 직접 압박으로 안 되면 tourniquet', type:'warn' });
   }
+  if (S.sc.tension && S.tx.ctube == null) fb.push({ t:S.t, text:'Needle 후 확정적 감압(finger thoracostomy·chest tube)이 없음 — needle은 임시 조치', type:'warn' });
+  if (S.sc.ward && !S.sc.perf && !S.capno && S.capnoAt == null) fb.push({ t:S.t, text:'병동 arrest에서 capnography를 요청하지 않음 — 압박 질과 ROSC를 EtCO₂로 볼 수 있게 일찍 요청', type:'warn' });
   if (S.padT == null) fb.push({ t:S.t, text:'패드 · 모니터를 붙이지 않음', type:'err' });
   if (S.initShockable && (S.firstShockT ?? S.t) > 180) fb.push({ t:S.firstShockT ?? S.t, text:'Shockable rhythm인데 첫 shock까지 3분 초과', type:'warn' });
   if (S.sc.perf && S.pulseT == null) fb.push({ t:S.t, text:'맥박을 확인하지 않음 — 맥박 유무가 알고리즘을 가름', type:'warn' });
@@ -1357,7 +1383,7 @@ const pick = () => { const v = $('scen').value; if (v !== 'random') return v; co
 $('scen').onchange = () => fresh(pick());
 for (const [id, label, tab] of TX) { const b = document.createElement('button'); b.id = 'tx-' + id; b.textContent = label; b.onclick = () => treat(id, label); $(tab === 'action' ? 'txAction' : 'txMed').append(b); }
 $('bIv').onclick = () => access('iv'); $('bIo').onclick = () => access('io'); $('bCline').onclick = () => access('cline');
-$('bBag').onclick = bag; $('bAline').onclick = aline; $('bVent').onclick = vent;
+$('bBag').onclick = bag; $('bAline').onclick = aline; $('bCapno').onclick = capnography; $('bVent').onclick = vent;
 $('bNs500').onclick = () => fluid(500, 'N/S'); $('bNs1l').onclick = () => fluid(1000, 'N/S'); $('bLr1l').onclick = () => fluid(1000, 'Lactated Ringer');
 $('bPrbc').onclick = () => prbc(1, false); $('tx-mtp').onclick = () => prbc(2, true);
 for (const [k, f] of [['ventRR','rr'], ['ventTV','tv'], ['ventPeep','peep'], ['ventFio2','fio2']]) {
