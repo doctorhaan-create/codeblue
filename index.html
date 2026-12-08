@@ -428,23 +428,24 @@ const $ = id => document.getElementById(id);
 const RNAME = { vf:'Ventricular fibrillation', vt:'Monomorphic VT', torsades:'Torsades de pointes', asystole:'Asystole',
   pea_wide:'Wide-complex bradycardia', pea_narrow:'Sinus tachycardia', rosc:'Sinus rhythm',
   svt:'Narrow-complex tachycardia (SVT)', brady:'Sinus bradycardia', stable:'Sinus rhythm',
-  vtp:'Monomorphic VT (맥박 있음)', chb:'3rd-degree AV block' };
+  vtp:'Monomorphic VT (맥박 있음)', chb:'3rd-degree AV block', af:'Atrial fibrillation (RVR)', afrate:'Atrial fibrillation (rate controlled)' };
 const SHOCKABLE = r => r === 'vf' || r === 'vt' || r === 'torsades';
-const PERF = new Set(['svt', 'vtp', 'brady', 'chb', 'stable']);  // rhythms with a pulse
+const PERF = new Set(['svt', 'vtp', 'brady', 'chb', 'af', 'afrate', 'stable']);  // rhythms with a pulse
 const RDESC = { vf:'VF — 불규칙하고 형태 없는 파형, QRS 구분 불가. Shockable.', vt:'VT — 넓고 규칙적인 빠른 QRS. 맥박 없으면 shockable.',
   torsades:'Torsades — QRS 진폭이 꼬이듯 커졌다 작아지는 다형성 VT. Shockable.', asystole:'Asystole — 거의 평탄한 선. 리드 연결과 gain 확인. Non-shockable.',
   pea_wide:'넓은 QRS 서맥, 뾰족한 T — organized rhythm. 맥박 없으면 PEA. 고칼륨혈증 모양.',
   pea_narrow:'정상 모양 QRS 빈맥 — organized rhythm. 맥박 없으면 PEA. 혈량 감소·폐쇄성 원인 의심.', rosc:'좁은 QRS의 organized rhythm.',
   svt:'좁은 QRS, 규칙적, 180회 이상, P파 안 보임 — SVT(AVNRT 등).', brady:'P–QRS 1:1, 느린 동성 리듬.', stable:'정상 동성 리듬.',
   vtp:'넓은 QRS 규칙적 빈맥 170회, AV dissociation — 단형 VT. 맥박이 있으면 sync cardioversion 대상.',
-  chb:'P파와 넓은 QRS가 따로 뜀 — 3도 방실차단, 심실 이탈 리듬. Pacing spike 뒤 넓은 QRS가 따라오면 전기적 capture.' };
+  chb:'P파와 넓은 QRS가 따로 뜀 — 3도 방실차단, 심실 이탈 리듬. Pacing spike 뒤 넓은 QRS가 따라오면 전기적 capture.',
+  af:'P파 없이 불규칙하게 불규칙한 좁은 QRS 빈맥, 기저선이 잘게 떨림 — AF with RVR.', afrate:'여전히 불규칙한 AF지만 심박수 90회대로 조절됨.' };
 
 // One-shot treatments: [id, label, tab]. 'med' items need IV/IO access.
 const TX = [
   ['press','Direct pressure · packing','action'], ['tq','Tourniquet','action'],
   ['needle','Needle decompression','action'], ['pericardio','Pericardiocentesis','action'], ['binder','Pelvic binder','action'],
   ['cacl','CaCl₂ 10% 10 mL','med'], ['bicarb','NaHCO₃ 50 mEq','med'], ['mg','MgSO₄ 2 g','med'],
-  ['d50','D50W 50 mL','med'], ['txa','Tranexamic acid 1 g','med'], ['tpa','Thrombolysis (tPA)','med'],
+  ['d50','D50W 50 mL','med'], ['txa','Tranexamic acid 1 g','med'], ['tpa','Thrombolysis (tPA)','med'], ['metop','Metoprolol 5 mg IV','med'], ['digoxin','Digoxin 0.25 mg IV','med'],
 ];
 const TXL = Object.fromEntries(TX.map(([id, l]) => [id, l]).concat([['mtp', 'MTP 활성화']]));
 const MED = new Set(TX.filter(x => x[2] === 'med').map(x => x[0]));
@@ -551,6 +552,33 @@ SCEN.hem = { name:'11. PEA — 외부 출혈 (외상)', rhythm:'pea_narrow', ros
     if (s.tx.tq != null) s.roscAt = s.t + 20;
     else if (!s.flags.leak) { s.flags.leak = 1; hidden(s, '지혈 안 됨 — 수혈한 피가 상처로 계속 빠져나감'); }
   } };
+SCEN.af = { name:'12. AF RVR — diltiazem 불응 → amiodarone', refractory:true, rhythm:'af', perf:true, afib:true, bp:'112/72', spo2:95, stableHr:92, roscHr:96,
+  vig:'72세 여자. 이틀 전부터 두근거림과 숨참, 오늘 아침 더 심해져 내원. 대화 가능. 아직 모니터 없음.',
+  hx:'본인: HTN, 당뇨. 두근거림은 이틀 전쯤 시작했는데 정확한 시점은 모름. 항응고제 복용 없음. 예전 심장 검사에서 이상 없었다고 함.',
+  pe:'의식 명료, 약간 숨참. 맥박이 빠르고 불규칙하며 청진 심박수보다 손목 맥박이 적음. 폐 청진 깨끗, 하지 부종 없음, 경정맥 확장 없음.',
+  clue:'12-lead: 불규칙하게 불규칙한 좁은 QRS 빈맥 약 148회, P파 없음, delta wave 없음. K 4.0, TSH 정상, troponin 음성. POCUS: EF 약 55%, 심낭삼출 없음. CHA₂DS₂-VASc 4점.',
+  goal:'맥박 있음·안정(BP 112/72, 의식 명료) → 불규칙한 좁은 QRS = AF RVR → 시작 48시간 이상이거나 불확실하고 항응고를 안 했으므로 전기적 cardioversion은 혈전색전 위험 → 12-lead로 pre-excitation 없음 확인 → 1차 rate control: diltiazem 0.25 mg/kg(HR 128로 부분 반응) → 0.35 mg/kg 재투여(HR 120, BP 104/66, 여전히 110 이상) → rate control 약에 불응이라 amiodarone 150 mg 10분 → 약 1분 반 뒤 HR 92. Amiodarone은 화학적 전환이 일어날 수 있어 항응고 평가(CHA₂DS₂-VASc 4점)를 함께. 처음부터 amiodarone이면 경고. Adenosine은 진단 외 의미 없음.',
+  // Rate-control drugs only partly work here: each dose lowers HR after 30 s, never below 110.
+  onDilt(s){ s.afNext = s.dilt === 1 ? { at: s.t + 30, hr: 128, note: 'Diltiazem 1차: HR 128로 부분 반응, 여전히 RVR' }
+    : { at: s.t + 30, hr: 120, bp: '104/66', note: 'Diltiazem 2차: HR 120, BP 104/66 — rate control 약에 불응' }; },
+  onRate(s){ s.afNext = { at: s.t + 30, hr: 130, note: 'Metoprolol: HR 130으로 부분 반응' }; },
+  onAmio(s){ stabilize(s, 90); },
+  tick(s){
+    if (s.afNext && s.t >= s.afNext.at) { s.afHr = s.afNext.hr; if (s.afNext.bp) s.bp = s.afNext.bp; hidden(s, s.afNext.note); s.afNext = null; }
+    if (s.rhythm === 'af' && s.tx.digoxin != null) stabilize(s, 120);
+  },
+  onShock(s){ if (SHOCKABLE(s.rhythm)) rosc(s); } };
+SCEN.afhf = { name:'13. AF RVR + HFrEF — amiodarone', rhythm:'af', perf:true, afib:true, hfref:true, edema:true, bp:'94/60', spo2:91, stableHr:96, roscHr:96,
+  vig:'68세 남자. 확장성 심근병증으로 외래 추적 중. 사흘 전부터 숨이 차고 오늘 두근거림이 심해져 내원. 앉아서 숨을 쉼. 아직 모니터 없음.',
+  hx:'보호자: 심장 기능이 많이 떨어졌다고 들음(EF 25%). Sacubitril/valsartan, carvedilol, furosemide 복용. 사흘 전부터 숨참, 두근거림이 언제 시작됐는지는 모름. 항응고제 없음.',
+  pe:'의식 명료, 기좌호흡. 맥박 빠르고 불규칙. 양측 폐 하부 수포음, 경정맥 확장, 하지 오목부종. 사지 약간 차가움.',
+  clue:'12-lead: 불규칙하게 불규칙한 좁은 QRS 약 150회, P파 없음, delta wave 없음. NT-proBNP 8,400 pg/mL, K 4.3, Cr 1.4, troponin 경계. POCUS: EF 약 25%, B-line 다수, 심낭삼출 없음.',
+  goal:'맥박 있음, 혈압 경계(94/60), 의식 명료 → HFrEF가 있는 AF RVR → diltiazem·metoprolol 정주는 음성 근수축으로 악화 위험 → amiodarone 150 mg 10분 + 주입(또는 digoxin) → 약 1분 반 뒤 HR 96으로 조절. 화학적 전환 가능성이 있어 항응고 평가가 필요. CCB나 beta-blocker를 주면 혈압이 78/44로 떨어지고, 그때는 진정 후 sync cardioversion 120–200 J.',
+  onAmio(s){ stabilize(s, 90); },
+  tick(s){ if (s.rhythm === 'af' && s.tx.digoxin != null) stabilize(s, 120); },
+  onShock(s){ if (SHOCKABLE(s.rhythm)) rosc(s); } };
+// A rate-control drug that drops the pressure turns stable AF into unstable AF (needs cardioversion).
+function worsen(drug){ S.bp = '78/44'; S.stableAt = null; hidden(S, `${drug} 후 혈압 78/44 — 불안정 AF`); msg('혈압이 78/44로 떨어졌습니다. 의식이 처집니다.'); }
 function stabilize(s, delay){ if (s.stableAt == null) s.stableAt = s.t + delay; }
 
 let S, speed = 1, frozen = true, lastReal = 0, AC = null;
@@ -607,6 +635,8 @@ function rhythmV(tt){
   if (tt >= S.pauseFrom && tt < S.pauseUntil) return .03*Math.sin(P*.3*tt);  // adenosine pause
   switch (S.rhythm) {
     case 'svt': return sinus(tt, 188, { noP:true });
+    case 'af': return afV(tt, S.afHr || 148);
+    case 'afrate': return afV(tt, S.sc.stableHr);
     case 'vtp': { const ph = (tt % (60/170)) / (60/170); return .95*Math.sin(P*ph) + .25*Math.sin(2*P*ph+.5); }
     case 'brady': case 'chb': return bradyV(tt);
     case 'stable': return sinus(tt, S.sc.stableHr);
@@ -619,6 +649,17 @@ function rhythmV(tt){
     case 'rosc': return sinus(tt, S.sc.roscHr);
   }
   return 0;
+}
+// AF: irregularly irregular narrow QRS (random R-R around the mean rate, fixed per run) on a fibrillating baseline.
+function afV(tt, hr){
+  const key = 'af' + hr, cache = S.afCache || (S.afCache = {});
+  let a = cache[key];
+  if (!a) { a = cache[key] = [0]; for (let t = 0; t < 3600; ) { t += 60 / hr * (0.65 + 0.7 * Math.random()); a.push(t); } }
+  let lo = 0, hi = a.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (a[mid] <= tt) lo = mid; else hi = mid - 1; }
+  const tb = tt - a[lo], g = (c, amp, s) => amp * Math.exp(-((tb - c) ** 2) / (2 * s * s));
+  return .05 * Math.sin(2 * Math.PI * 6.3 * tt) + .035 * Math.sin(2 * Math.PI * 8.7 * tt + 1.1)
+    + g(.04, -.08, .008) + g(.06, 1, .011) + g(.08, -.22, .01) + g(.24, .22, .04);
 }
 // Brady rhythms with the TCP overlay: pacing spikes, and a wide paced QRS after each spike once output reaches threshold.
 function bradyV(tt){
@@ -646,7 +687,7 @@ function ecgV(tt){
 function hrNum(){
   const r = S.rhythm;
   if ((r === 'brady' || r === 'chb') && captured()) return S.tcp.rate;
-  return { svt:188, vtp:170, brady:S.bradyHr, chb:S.escHr, stable:S.sc.stableHr, rosc:S.sc.roscHr }[r] ?? null;
+  return { svt:188, vtp:170, brady:S.bradyHr, chb:S.escHr, af:S.afHr || 148, afrate:S.sc.stableHr, stable:S.sc.stableHr, rosc:S.sc.roscHr }[r] ?? null;
 }
 function bpNow(){
   if (S.rhythm === 'rosc') return '104/62';
@@ -731,8 +772,12 @@ function tick(dt){
     if (S.vs.tv > 600 && !S.flags.bigTV) { S.flags.bigTV = 1; log(`TV ${S.vs.tv} mL — 6–8 mL/kg(70 kg 기준 420–560 mL)를 넘음`, 'warn'); }
   }
   if (S.roscAt && S.t >= S.roscAt) rosc(S);
-  if (S.stableAt != null && S.t >= S.stableAt && PERF.has(S.rhythm) && S.rhythm !== 'stable') { S.rhythm = 'stable'; S.bp = '122/76'; hidden(S, 'Sinus rhythm으로 전환, 증상 호전'); }
-  if (S.rhythm === 'stable' && S.t >= S.stableAt + 15) { endCode('stable'); return; }
+  const settled = S.sc.afib && !S.cvSinus ? 'afrate' : 'stable';
+  if (S.stableAt != null && S.t >= S.stableAt && PERF.has(S.rhythm) && S.rhythm !== settled) {
+    S.rhythm = settled; S.bp = '122/76'; S.stabilizedT = S.t;
+    hidden(S, settled === 'afrate' ? `심박수 ${S.sc.stableHr}회로 조절됨 (AF 지속), 증상 호전` : 'Sinus rhythm으로 전환, 증상 호전');
+  }
+  if (S.rhythm === settled && S.stabilizedT != null && S.t >= S.stabilizedT + 15) { endCode('stable'); return; }
   if (S.mechT != null && !captured()) { S.mechT = null; log('Capture 소실 — 출력과 패드 위치 확인', 'warn'); }
   if (S.mechT != null && S.t >= S.mechT + 15) { endCode('stable'); return; }
   const target = !arrest() ? 39 : S.cpr ? 16 : 3;
@@ -758,7 +803,7 @@ function render(){
   if (!S.monitor) { $('hrK').textContent = 'HR'; hrEl.textContent = '---'; }
   else if (S.cpr) { $('hrK').textContent = 'CPR'; hrEl.textContent = '110'; }
   else { $('hrK').textContent = 'HR';
-    const r = S.rhythm; hrEl.textContent = r==='vf'||r==='torsades' ? '---' : r==='vt' ? '190' : r==='asystole' ? '0' : r==='pea_wide' ? '36' : r==='pea_narrow' ? '124' : r==='svt' ? '188' : r==='vtp' ? '170' : (r==='brady'||r==='chb') && captured() ? S.tcp.rate : r==='brady' ? S.bradyHr : r==='chb' ? S.escHr : r==='stable' ? S.sc.stableHr : S.sc.roscHr; }
+    const r = S.rhythm; hrEl.textContent = r==='vf'||r==='torsades' ? '---' : r==='vt' ? '190' : r==='asystole' ? '0' : r==='pea_wide' ? '36' : r==='pea_narrow' ? '124' : r==='svt' ? '188' : r==='vtp' ? '170' : (r==='brady'||r==='chb') && captured() ? S.tcp.rate : r==='brady' ? S.bradyHr : r==='chb' ? S.escHr : r==='af' ? Math.round((S.afHr || 148) - 2 + 8 * Math.sin(S.t * 1.7)) : r==='afrate' || r==='stable' ? S.sc.stableHr : S.sc.roscHr; }
   $('co2').textContent = S.started || !arrest() ? Math.round(S.etco2) : '--';
   $('vT').textContent = fmt(S.t);
   const cyc = $('vCyc'); cyc.className = 'n';
@@ -812,7 +857,7 @@ function render(){
   $('tcpCap').textContent = !captured() ? (S.tcp.mA ? 'Capture 없음 — spike만 보임' : '출력 0 mA') : S.mechT != null ? '전기적 · 기계적 capture' : '전기적 capture — 대퇴맥박으로 기계적 capture 확인';
   $('bDisarm').disabled = !S.charged;
   $('bAir').classList.toggle('on', S.airway);
-  $('amioDose').textContent = S.amio === 0 ? '300 mg IV' : '150 mg IV';
+  $('amioDose').textContent = S.rhythm === 'af' || S.rhythm === 'vtp' ? '150 mg IV 10분' : S.amio === 0 ? '300 mg IV' : '150 mg IV';
   $('lidoDose').textContent = S.lido === 0 ? '1–1.5 mg/kg' : '0.5–0.75 mg/kg';
 }
 
@@ -836,8 +881,26 @@ function coach(){
     if (S.pulseT == null) return { id:'bPulse', what:'Pulse check', why:'맥박이 있으면 arrest 알고리즘이 아니라 빈맥·서맥 알고리즘으로 갑니다.' };
     if (!S.access) return S.accessPending ? { id:null, what:'IV 확보 중', why:'확보되는 동안 산소를 주고 12-lead를 준비합니다.' }
       : { id:'bIv', what:'IV line 확보', why:'약물과 진정 전에 IV가 필요합니다. 산소, 모니터, IV가 기본입니다.' };
-    if (r === 'stable') return { id:null, what:'안정화 — 재평가', why:'Rhythm이 전환됐습니다. 12-lead를 다시 찍고 원인을 평가합니다.' };
+    if (r === 'stable' || r === 'afrate') return { id:null, what:'안정화 — 재평가', why:'Rhythm이 전환됐습니다. 12-lead를 다시 찍고 원인을 평가합니다.' };
     if (S.seen.pe == null) return { id:'bPe', what:'Physical exam — 안정성 평가', why:'저혈압, 의식 저하, 쇼크 징후, 허혈성 흉통, 급성 심부전 중 하나라도 있으면 불안정입니다.' };
+    if (r === 'af') {
+      if (S.stableAt != null) return { id:null, what:'심박수 조절 중', why:'약물 효과로 심박수가 내려오는지 보고 혈압을 다시 잽니다.' };
+      if (S.seen.clue == null) return { id:'bClue', what:'12-lead 확인', why:'불규칙한 좁은 QRS면 AF입니다. Pre-excitation(WPW 동반 AF)이 있으면 AV node 차단제는 금기라 먼저 확인합니다.' };
+      if (S.seen.hx == null) return { id:'bHx', what:'History — 시작 시점과 항응고', why:'시작이 48시간 넘었거나 불확실하고 항응고를 안 했다면, 안정적인 환자는 cardioversion 대신 rate control입니다.' };
+      if (parseInt(S.bp) < 90) {
+        if (S.sed == null) return { id:'bSed', what:'진정 · 진통', why:'혈압이 떨어진 불안정 AF입니다. 저혈압이라 etomidate나 ketamine 소량으로 진정합니다.' };
+        if (!S.sync) return { id:'bSync', what:'Sync 켜기', why:'불안정 AF는 synchronized cardioversion입니다. 시작 시점과 관계없이 지금 전환합니다.' };
+        if (S.energy < 120) return { id:'energy', what:'에너지 200 J', why:'AF는 120–200 J. 실패하면 올립니다.' };
+        if (S.charging > 0) return { id:null, what:'충전 중', why:'충전되면 "Clear!" 후 shock.' };
+        if (!S.charged) return { id:'bCharge', what:`Charge ${S.energy} J (sync)`, why:'R파 위에 sync 표시가 뜨는지 확인합니다.' };
+        return { id:'bShock', what:'Synchronized shock', why:'"Clear!" 후 shock.' };
+      }
+      if (S.sc.hfref) return { id:'bAmio', what:'Amiodarone 150 mg (10분)', why:'EF 25%와 폐부종이 있어 diltiazem·beta-blocker 정주는 혈압을 더 떨어뜨립니다. Amiodarone 150 mg을 10분에 걸쳐 주고 주입으로 잇습니다. 대안은 digoxin. 화학적 전환이 일어날 수 있어 항응고 평가가 필요합니다.' };
+      if (S.afNext) return { id:null, what:'효과 평가', why:'Rate control 약의 효과를 보고 HR과 혈압을 다시 잽니다.' };
+      if (!S.dilt && S.tx.metop == null) return { id:'bDilt', what:'Diltiazem 0.25 mg/kg (약 20 mg)', why:'안정적인 AF RVR은 rate control이 먼저입니다. 저혈압·심부전이 없으니 diltiazem, 대안은 metoprolol 5 mg. 목표 HR 110 미만.' };
+      if (S.dilt === 1 && S.tx.metop == null) return { id:'bDilt', what:'Diltiazem 0.35 mg/kg (약 25 mg) 재투여', why:`HR ${S.afHr}로 아직 110 이상입니다. 1차 투여로 부족하면 15분 뒤 0.35 mg/kg를 한 번 더 줍니다.` };
+      return { id:'bAmio', what:'Amiodarone 150 mg (10분)', why:`Rate control 약을 충분히 썼는데도 HR ${S.afHr}이고 혈압이 ${S.bp}로 내려갑니다. 2차로 amiodarone 150 mg을 10분에 걸쳐 주고 주입으로 잇습니다. 화학적 전환이 일어날 수 있어 항응고 평가를 함께 합니다.` };
+    }
     if (r === 'vtp') {
       if (S.stableAt != null) return { id:null, what:'전환 중', why:'Sinus rhythm으로 돌아오는지 보고 혈압을 다시 잽니다.' };
       if (S.sed == null) return { id:'bSed', what:'진정 · 진통', why:'의식이 있으면 cardioversion 전에 진정합니다. 저혈압이면 etomidate나 ketamine 소량. 지체되면 생략할 수 있습니다.' };
@@ -969,6 +1032,13 @@ function shock(){
       if (J < need) { S.syncFail = true; hidden(S, `${J} J로 전환 실패`); log(`전환 안 됨 — 에너지를 올려 재시도 (${S.rhythm === 'vtp' ? '단형 VT 100 J' : 'SVT 50–100 J'}부터)`, 'warn'); }
       else S.sc.onSync && S.sc.onSync(S);
     }
+    else if (S.rhythm === 'af' && parseInt(S.bp) >= 90) log(`Synchronized cardioversion ${J} J — 안정적이고 시작 시점이 불확실한 AF, 항응고 없이 전환하면 혈전색전 위험. Rate control이 먼저 (불안정할 때만 120–200 J)`, 'err');
+    else if (S.rhythm === 'af') {
+      log(`Synchronized cardioversion ${J} J — 저혈압이 동반된 불안정 AF`, J < 120 ? 'warn' : 'good');
+      if (S.sed == null && !S.flags.noSed) { S.flags.noSed = 1; log('의식 있는 환자 — 가능하면 진정·진통 후 cardioversion', 'warn'); }
+      if (J < 120) { S.syncFail = true; log('전환 안 됨 — AF는 120–200 J', 'warn'); }
+      else { S.cvSinus = true; S.stableAt = null; stabilize(S, 1); }
+    }
     else log(`Synchronized cardioversion — ${RNAME[S.rhythm]}에는 적응증 없음`, 'err');
   } else {
     if (!SHOCKABLE(S.rhythm)) log(`Shock #${S.shocks} — non-shockable rhythm에 shock`, 'err');
@@ -1043,14 +1113,16 @@ function diltiazem(){
   if (arrest()) { type = 'err'; note = ' — arrest에 CCB'; }
   else if (S.rhythm === 'brady' || S.rhythm === 'chb') { type = 'err'; note = ' — 서맥에 CCB'; }
   else if (S.rhythm === 'vtp') { type = 'err'; note = ' — wide QRS 빈맥(VT)에 CCB, 혈역학 붕괴'; S.dilt++; log(`Diltiazem ${dose} IV${note}`, type); S.rhythm = 'vt'; hidden(S, 'Diltiazem 후 혈압 붕괴 — pulseless VT'); return; }
+  else if (S.rhythm === 'af' && S.sc.hfref) { S.dilt++; log(`Diltiazem ${dose} IV — HFrEF·심부전에 CCB, 음성 근수축으로 혈압 저하`, 'err'); worsen('Diltiazem'); return; }
   else if (parseInt(S.bp) < 90) { type = 'err'; note = ' — 저혈압에 CCB'; }
-  else if (S.rhythm !== 'svt') { type = 'warn'; note = ' — 적응증 없음'; }
+  else if (S.rhythm !== 'svt' && S.rhythm !== 'af') { type = 'warn'; note = ' — 적응증 없음'; }
   else if (S.seen.clue == null) { type = 'warn'; note = ' — 12-lead로 wide QRS·pre-excitation 확인 전 투여'; }
   else if (S.dilt >= 2) { type = 'warn'; note = ' — bolus 2회 초과, 주입으로 전환할 시점'; }
+  else if (S.rhythm === 'af') { type = 'good'; note = ' — AF rate control'; }
   else if (!S.adeno) note = ' — adenosine 대신 1차 사용';
   S.dilt++;
   log(`Diltiazem ${dose} IV, 2분에 걸쳐${note}`, type);
-  if (S.rhythm === 'svt') S.sc.onDilt && S.sc.onDilt(S);
+  if (S.rhythm === 'svt' || S.rhythm === 'af') S.sc.onDilt && S.sc.onDilt(S);
 }
 function atropine(){
   if (!live() || !hasAccess()) return;
@@ -1078,6 +1150,16 @@ function epi(){
 function antiarrhythmic(kind){
   if (!live() || !hasAccess()) return;
   let type = 'info', note = '';
+  if (S.rhythm === 'af' || S.rhythm === 'afrate') {
+    if (kind === 'lido') { S.lido++; log('Lidocaine — AF에는 적응증 없음', 'warn'); return; }
+    if (S.amio++) { log('Amiodarone — 이미 bolus를 줌, 주입으로 유지합니다', 'warn'); return; }
+    const tried = S.dilt || S.tx.metop != null, ok = S.sc.hfref || tried;
+    log('Amiodarone 150 mg IV 10분 → 1 mg/min 주입' + (S.sc.hfref ? ' — HFrEF에서 rate control'
+      : tried ? ' — rate control 약에 불응, 2차로 amiodarone. 화학적 전환이 일어날 수 있어 항응고 평가를 함께'
+      : ' — 가능하지만 1차는 diltiazem·beta-blocker. 화학적 전환이 일어날 수 있어, 시작 48시간 이상·불확실하고 항응고를 안 했으면 혈전색전 위험'), ok ? 'good' : 'warn');
+    if (S.rhythm === 'af') S.sc.onAmio && S.sc.onAmio(S);
+    return;
+  }
   if (S.rhythm === 'vtp' || (S.key === 'vtp' && S.rhythm === 'stable')) {
     const pre = S.rhythm === 'vtp';
     log(kind === 'amio' ? `Amiodarone 150 mg IV 10분에 걸쳐${pre ? ' — 불안정 VT는 cardioversion이 우선' : ' — 전환 후 재발 방지'}`
@@ -1100,7 +1182,7 @@ function pulse(){
     msg('기계적 capture 확인. 출력을 threshold보다 5–10 mA 높게 유지하고 경정맥 pacing을 준비합니다.'); return;
   }
   if (PERF.has(S.rhythm)) {
-    const hr = S.rhythm === 'svt' ? 188 : S.rhythm === 'vtp' ? 170 : S.rhythm === 'brady' ? S.bradyHr : S.rhythm === 'chb' ? S.escHr : S.sc.stableHr;
+    const hr = hrNum() ?? S.sc.stableHr;
     if (S.tcp.on) log(`Pulse check — 맥박 ${hr}회, pacing spike는 보이지만 capture 없음`, 'info');
     else log(`Pulse check — 맥박 있음, ${hr}회` + (S.monitor ? `, BP ${S.bp}` : ''), firstPulse ? 'good' : 'info');
     msg('맥박이 있습니다. Arrest가 아니라 빈맥·서맥 알고리즘입니다.'); return;
@@ -1122,6 +1204,14 @@ function treat(id, label){
   if (MED.has(id) && !hasAccess()) return;
   S.tx[id] = S.t;
   if (id === 'txa' && !S.sc.bleed) log(label + ' — 출혈 근거 없음', 'warn');
+  else if (id === 'metop' && S.sc.hfref && S.rhythm === 'af') { log(label + ' — 비대상성 HFrEF에 beta-blocker 정주, 혈압 저하', 'err'); worsen('Metoprolol'); }
+  else if (id === 'digoxin') log(label + (S.rhythm === 'af' ? (S.sc.hfref ? ' — HFrEF에서 rate control, 효과는 느림' : ' — 효과가 느려 2차 약제') : ' — 적응증 없음'), S.rhythm === 'af' ? (S.sc.hfref ? 'good' : 'info') : 'warn');
+  else if (id === 'metop' && parseInt(S.bp) < 90) log(label + ' — 저혈압에 beta-blocker', 'err');
+  else if (id === 'metop' && S.dilt && S.rhythm === 'af') { log(label + ' — diltiazem에 이어 beta-blocker 정주, 서맥·저혈압 위험', 'warn'); S.sc.onRate && S.sc.onRate(S); }
+  else if (id === 'metop') {
+    log(label + (S.rhythm === 'af' || S.rhythm === 'svt' ? ' — rate control' : ' — 적응증 없음'), S.rhythm === 'af' || S.rhythm === 'svt' ? 'good' : 'warn');
+    if (S.rhythm === 'af') S.sc.onRate && S.sc.onRate(S);
+  }
   else if (id === 'binder' && !S.sc.pelvic) log(label + ' — 골반 손상 근거 없음', 'warn');
   else if ((id === 'press' || id === 'tq') && !S.sc.extBleed) log(label + ' — 외부 출혈 없음', 'warn');
   else if (id === 'press') log('Direct pressure — 상처에 거즈 packing 후 강하게 압박', 'good');
@@ -1206,7 +1296,7 @@ function endCode(outcome){
   const firstEpi = S.epi.length ? fmt(S.epi[0]) : '없음';
   const iv = S.epi.slice(1).map((t,i) => fmt(t - S.epi[i])).join(', ') || '—';
   const firstCPR = S.log.find(e => e.text.startsWith('흉부압박 시작'));
-  const stableT = S.log.find(e => e.text.startsWith('Sinus rhythm으로 전환'));
+  const stableT = S.stabilizedT != null ? { t: S.stabilizedT } : null;
   const M = perf ? [
     ['총 시간', fmt(S.t)], ['모니터 부착까지', S.padT == null ? '부착 안 함' : fmt(S.padT)],
     ['첫 pulse check', S.pulseT == null ? '안 함' : fmt(S.pulseT)],
@@ -1340,7 +1430,7 @@ const CBDash = (() => {
   const avg = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
   const f1 = v => v == null ? '—' : (Math.round(v * 10) / 10).toString();
   const inSession = x => !$('dashSession').value || x === $('dashSession').value;
-  const scored = (runs, phase) => runs.filter(r => r.phase === phase && !r.tutorial).map(r => r.score);
+  const scored = (runs, phase) => runs.filter(r => r.phase === phase && !r.tutorial && r.score != null).map(r => r.score);
   const li = t => { const el = document.createElement('li'); el.textContent = t; return el; };
 
   $('likert').innerHTML = SURVEY.map((q, i) => `<div class="lk"><div>${i + 1}. ${q}</div><div class="sc">${
@@ -1385,12 +1475,13 @@ const CBDash = (() => {
 
     const byScen = {};
     runs.forEach(r => { (byScen[r.scenarioName] ||= []).push(r); });
-    table($('dashScen'), ['시나리오', '사전 n', '사전 평균', '사후 n', '사후 평균', '연습 n', 'ROSC·안정화', '평균 CCF'],
+    table($('dashScen'), ['시나리오', '사전 n', '사전 평균', '사후 n', '사후 평균', '연습 n', 'ROSC·안정화', '미완료', '평균 CCF'],
       Object.keys(byScen).sort().map(k => {
         const rs = byScen[k], p = scored(rs, 'pre'), q = scored(rs, 'post');
         const ccf = avg(rs.map(r => r.ccf).filter(v => v != null));
         return [k, p.length, f1(avg(p)), q.length, f1(avg(q)), rs.filter(r => r.phase === 'practice').length,
-          `${rs.filter(r => r.outcome !== 'none').length}/${rs.length}`, ccf == null ? '—' : f1(ccf) + '%'];
+          `${rs.filter(r => r.outcome === 'rosc' || r.outcome === 'stable').length}/${rs.length}`,
+          rs.filter(r => r.outcome === 'incomplete').length, ccf == null ? '—' : f1(ccf) + '%'];
       }));
 
     const counts = {};
@@ -1477,8 +1568,24 @@ const CBDash = (() => {
   $('phase').value = st.phase || 'practice';
   $('phase').onchange = () => { st.phase = $('phase').value; save(); };
 
+  // A run is saved when it ends (ROSC/stabilised or Code 종료). If the phone locks, the app is switched away or the
+  // tab is closed mid-run, keep a draft; a page that reopens with a draft records it as an incomplete run.
+  const draft = () => (!st.p || !S || S.ended || S.t < 5) ? null : {
+    scenario: S.key, scenarioName: S.sc.name, outcome: 'incomplete', score: null, durationS: Math.round(S.t), tutorial: S.tutUsed,
+    ccf: S.sc.perf ? null : Math.round(100 * S.cprTime / S.t), shocks: S.shocks, epiCount: S.epi.length,
+    feedback: [], phase: $('phase').value, session: st.p.session, at: new Date().toISOString(),
+  };
+  const keepDraft = () => { const d = draft(); if (d) { st.draft = d; save(); } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepDraft(); });
+  addEventListener('pagehide', keepDraft);
+  if (st.draft) {
+    st.runs.push(st.draft); delete st.draft; save();
+    msg('지난번에 끝내지 못한 판을 «미완료»로 기록했습니다. 판은 ROSC 확인이나 Code 종료까지 마쳐야 점수가 남습니다.');
+  }
+
   window.onRunEnd = run => {
     if (!st.p) { $('dbSaved').textContent = '참가자 등록 전이라 기록되지 않았습니다.'; return; }
+    delete st.draft;
     const phase = $('phase').value;
     st.runs.push({ ...run, feedback: run.feedback.slice(0, 10), phase, session: st.p.session, at: new Date().toISOString() });
     $('dbSaved').textContent = save()
