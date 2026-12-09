@@ -486,7 +486,7 @@ const SCEN = {
     clue:'POCUS: 좌측 lung sliding 소실. 심낭삼출 없음. ABGA: pH 7.18, PaCO₂ 62.', causeHunt:true,
     fix:['needle'], fixWhy:'흉부 외상 + 한쪽 호흡음 소실 + 기관 편위 + 경정맥 확장 — 긴장성 기흉. 영상 기다리지 말고 즉시 감압.',
     goal:'Needle decompression 후 약 10초 지나 ROSC.',
-    start(s){ s.airway = true; s.bag = true; s.access = 'iv'; },
+    start(s){ if (!s.ward) { s.airway = true; s.bag = true; } },
     tension:true,
     tick(s){ if (!s.roscAt && (s.tx.needle != null || s.tx.ctube != null)) s.roscAt = s.t + 10; } },
   torsades: { name:'5. Torsades — 저마그네슘', rhythm:'torsades', roscHr:92,
@@ -585,6 +585,46 @@ SCEN.afhf = { name:'13. AF RVR + HFrEF — amiodarone', rhythm:'af', perf:true, 
 // A rate-control drug that drops the pressure turns stable AF into unstable AF (needs cardioversion).
 function worsen(drug){ S.bp = '78/44'; S.stableAt = null; hidden(S, `${drug} 후 혈압 78/44 — 불안정 AF`); msg('혈압이 78/44로 떨어졌습니다. 의식이 처집니다.'); }
 ['asys', 'hyperk', 'brady', 'chb'].forEach(k => { SCEN[k].ward = true; });
+// Case wording per location. Ward patients are already admitted and usually have a peripheral IV;
+// ED/resus patients arrive without one unless EMS placed it. hx overrides apply only where the history differs.
+const LOC_TEXT = {
+  vf: { vigEd:'64세 남자. 흉통으로 응급실 대기 중 갑자기 쓰러짐. 무반응, 호흡 없음. 아직 모니터 없음.',
+        vigWard:'64세 남자. 흉통 평가로 입원한 첫날 밤, 병실 화장실 앞에서 쓰러진 채 발견. 무반응, 호흡 없음. 왼팔에 말초 IV, 모니터 없음.',
+        hxWard:'간호사: 저녁에 흉통이 있어 nitroglycerin 설하 1회 후 호전됐음. HTN, DM, 흡연 40갑년. 아스피린은 입원 시 투여함.' },
+  asys: { vigWard:'78세 여자. 폐렴으로 입원 3일째, 새벽 회진 중 무반응으로 발견. 마지막 정상 확인 20분 전. 오른팔 말초 IV로 항생제 주입 중, 모니터 없음.',
+        vigEd:'78세 여자. 요양병원에서 폐렴 의심으로 이송 중 무반응, 응급실 도착 시 맥박 없음. 마지막 정상 확인 20분 전. 아직 모니터 없음.',
+        hxEd:'구급대원: 요양병원 간호사 말로는 사흘 전부터 기침과 가래, 오늘 새벽 SpO₂ 88%. 이송 중 의식이 처지다가 도착 직전 맥박이 잡히지 않음.' },
+  hyperk: { vigWard:'58세 남자. ESRD, 투석 2회를 빠지고 전신 쇠약으로 입원해 투석 대기 중. 병동 처치실에서 채혈하던 중 의식 소실, 맥박 없음. 말초 IV 있음, 모니터 없음.',
+        vigEd:'58세 남자. ESRD로 투석 중인데 최근 2회 빠짐. 전신 쇠약으로 응급실 내원, 접수 직후 처치실에서 의식 소실, 맥박 없음. 아직 모니터 없음.' },
+  tension: { vigEd:'32세 남자. 오토바이 사고, 좌측 흉부 손상. 현장 삽관 후 bagging 상태로 도착, 소생실 침대로 옮기는 중 bagging 저항이 커지다가 맥박 소실. 구급대가 잡은 말초 IV 있음, 아직 모니터 없음.',
+        vigWard:'32세 남자. 오토바이 사고 후 좌측 늑골 다발 골절로 외상 병동 입원 2일째. 기침 후 갑자기 숨이 차다며 쓰러짐, 맥박 촉지 안 됨. 말초 IV 있음, 모니터 없음.',
+        hxWard:'간호사: 늑골 골절로 입원해 진통제 투여 중. 30분 전부터 숨이 차다고 했고 SpO₂ 88%로 산소를 올렸음. 흉관은 없음.' },
+  torsades: { vigEd:'45세 여자. 알코올 사용장애, 3일간 설사로 응급실 내원. 내원 시 QTc 590 ms. 채혈 중 갑자기 의식 소실. 아직 모니터 없음.',
+        vigWard:'45세 여자. 알코올 금단과 설사로 입원 2일째. 오심으로 ondansetron 주사를 맞은 직후 쓰러짐. 입원 시 QTc 590 ms. 말초 IV 있음, 모니터 없음.',
+        hxWard:'간호사: 설사가 계속돼 K·Mg 보충 중이었음. 오늘 아침 오심으로 ondansetron 4 mg IV, 폐렴으로 levofloxacin 투여 중.' },
+  svt: { vigEd:'27세 여자. 갑자기 시작된 두근거림 40분, 걸어서 응급실 내원. 어지럽지만 대화 가능. 아직 모니터 없음.',
+        vigWard:'27세 여자. 충수절제술 다음 날, 병실에서 갑자기 두근거림과 어지러움을 호소. 대화 가능. 말초 IV 있음, 모니터 없음.',
+        hxWard:'본인: 예전에도 몇 번 갑자기 두근거리다가 숨을 참으면 멎었음. 수술 후 진통제 외에 복용약 없음, 천식 없음.' },
+  svt2: { vigEd:'52세 남자. 두근거림 2시간으로 응급실 내원. 예전에도 같은 증상으로 응급실에 온 적 있음. 대화 가능. 아직 모니터 없음.',
+        vigWard:'52세 남자. 탈장 수술로 입원 중, 아침 회진 때 두근거림이 2시간째라고 호소. 예전에도 같은 증상으로 응급실에 간 적 있음. 말초 IV 있음, 모니터 없음.' },
+  brady: { vigWard:'71세 남자. 당뇨발 감염으로 입원 중. 30분 전부터 명치 불편감과 식은땀, 병실 침대에서 "눈앞이 캄캄하다"고 함. 말초 IV 있음, 모니터 없음.',
+        vigEd:'71세 남자. 30분 전부터 명치 불편감, 어지러움, 식은땀으로 응급실 내원. 진료 대기 중 "눈앞이 캄캄하다"고 함. 아직 모니터 없음.' },
+  vtp: { vigEd:'66세 남자. 두근거림과 흉통 20분, 식은땀으로 응급실 내원. 묻는 말에 느리게 대답함. 아직 모니터 없음.',
+        vigWard:'66세 남자. 심부전 악화로 입원 3일째. 아침 이뇨제 투여 뒤 갑자기 두근거림과 흉통, 식은땀. 묻는 말에 느리게 대답함. 말초 IV 있음, 모니터 없음.',
+        hxWard:'간호사: 3년 전 심근경색으로 스텐트, 이후 EF가 떨어졌다고 함. 이번에 심부전 악화로 입원해 furosemide 정주 중.' },
+  chb: { vigWard:'79세 여자. 두 번 실신해 입원, 검사 대기 중. 병실에서 의식이 흐려짐. 말초 IV 있음, 모니터 없음.',
+        vigEd:'79세 여자. 하루 전부터 기운이 없고 두 번 실신해 응급실 내원. 진료 대기 중 의식이 흐려짐. 아직 모니터 없음.' },
+  hem: { vigEd:'38세 남자. 공장에서 절단기에 우측 대퇴부가 깊게 베임. 동료가 수건으로 감싸 왔지만 피가 계속 뿜어져 나옴. 소생실 도착 직후 의식 소실, 맥박 촉지 안 됨. 아직 모니터 없음.',
+        vigWard:'38세 남자. 우측 대퇴 깊은 열상을 봉합하고 정형외과 병동 입원 중. 화장실에서 넘어지며 상처가 터져 붕대 아래로 피가 뿜어져 나오고 쓰러짐, 맥박 촉지 안 됨. 말초 IV 있음, 모니터 없음.',
+        hxWard:'간호사: 어제 공장 사고로 우측 대퇴 깊은 열상, 응급 봉합 후 입원. 오늘 화장실에서 넘어진 뒤 바닥이 피로 흥건함. 항응고제 없음.' },
+  af: { vigEd:'72세 여자. 이틀 전부터 두근거림과 숨참, 오늘 아침 더 심해져 응급실 내원. 대화 가능. 아직 모니터 없음.',
+        vigWard:'72세 여자. 고관절 골절 수술 이틀 뒤, 병실에서 두근거림과 숨참을 호소. 대화 가능. 말초 IV 있음, 모니터 없음.',
+        hxWard:'간호사: 수술 전 심전도는 정상 동율동. 수술 직후부터 가끔 두근거렸다고 하는데 정확한 시작 시점은 모름. 예방 용량 heparin만 맞는 중이고 치료 용량 항응고는 없음. HTN, 당뇨.' },
+  afhf: { vigEd:'68세 남자. 확장성 심근병증으로 외래 추적 중. 사흘 전부터 숨이 차고 오늘 두근거림이 심해져 응급실 내원. 앉아서 숨을 쉼. 아직 모니터 없음.',
+        vigWard:'68세 남자. 확장성 심근병증, 심부전 악화로 입원 2일째. 오늘 아침 숨이 더 차고 두근거림이 심해짐. 앉아서 숨을 쉼. 말초 IV 있음, 모니터 없음.' },
+};
+for (const [k, t] of Object.entries(LOC_TEXT)) Object.assign(SCEN[k], t);
+const locText = k => (S.ward ? S.sc[k + 'Ward'] : S.sc[k + 'Ed']) || S.sc[k];
 function stabilize(s, delay){ if (s.stableAt == null) s.stableAt = s.t + delay; }
 
 let S, speed = 1, frozen = true, lastReal = 0, AC = null;
@@ -602,12 +642,13 @@ function fresh(key){
     bp:sc.bp, bradyHr:36, sync:false, energy:+$('energy').value, chargedJ:0, sed:null, syncFail:false, escHr:32, mechT:null, tcp:{ on:false, rate:+$('tcpRate').value, mA:+$('tcpMa').value },
     adeno:0, adenoT:null, dilt:0, atro:0, atroT:null, vagal:false, stableAt:null, pauseFrom:0, pauseUntil:0, pulseT:null, initShockable:SHOCKABLE(sc.rhythm) };
   sc.start && sc.start(S);
+  if (ward || key === 'tension') S.access = S.access || 'iv';  // ward: existing peripheral line; tension ED: EMS line
   frozen = true;
   $('bRun').textContent = '시작'; $('bRun').classList.add('primary');
-  $('vig').textContent = (ward ? '[병동] ' : '[응급실·소생실] ') + sc.vig;
+  $('vig').textContent = (ward ? '[병동] ' : '[응급실·소생실] ') + locText('vig');
   $('locTag').textContent = ward ? '병동 · EtCO₂ 없음' : '응급실 · 소생실';
   $('locTag').classList.toggle('ward', ward);
-  for (const k of ['hx','pe','clue']) { const el = $('c-' + k); el.hidden = true; el.textContent = CLUE_LABEL[k] + ' — ' + sc[k]; }
+  for (const k of ['hx','pe','clue']) { const el = $('c-' + k); el.hidden = true; el.textContent = CLUE_LABEL[k] + ' — ' + locText(k); }
   msg('시작을 누르면 code가 시작됩니다. 첫 행동은 직접 정하세요.');
   $('log').innerHTML = '';
   $('debrief').hidden = true;
@@ -1368,7 +1409,7 @@ function endCode(outcome){
   add(`초기 rhythm: ${RNAME[S.sc.rhythm]}`);
   H.forEach(e => add(`${fmt(e.t)}  ${e.text}`));
   add(`정답 흐름: ${S.sc.goal}`);
-  for (const k of ['hx','pe','clue']) add(`${CLUE_LABEL[k]}: ${S.sc[k]}`);
+  for (const k of ['hx','pe','clue']) add(`${CLUE_LABEL[k]}: ${locText(k)}`);
   // Hook for the training build (records the run); absent on the plain simulator.
   window.onRunEnd && window.onRunEnd({
     scenario: S.key, scenarioName: S.sc.name, outcome: outcome === 'stable' ? 'stable' : roscOk ? 'rosc' : 'none',
