@@ -44,6 +44,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .trace + .trace { border-top: 1px solid #142130; }
 .trace canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .tlabel, .rname { z-index: 1; }
+.loc { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--info); color: var(--info); margin-left: 4px; }
+.loc.ward { border-color: var(--amber); color: var(--amber); }
 .tlabel { position: absolute; left: 8px; top: 3px; font-family: var(--mono); font-size: 10px; }
 .rname { position: absolute; right: 8px; top: 3px; font-family: var(--mono); font-size: 10px; color: var(--ecg); }
 .vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -155,7 +157,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 
   <section class="monitor" aria-label="환자 모니터">
     <div class="traces">
-      <div class="trace"><span class="tlabel" style="color:var(--ecg)">II</span><span class="rname" id="rname"></span><canvas id="ecg"></canvas></div>
+      <div class="trace"><span class="tlabel" style="color:var(--ecg)">II <span id="locTag" class="loc"></span></span><span class="rname" id="rname"></span><canvas id="ecg"></canvas></div>
       <div class="trace"><span class="tlabel" style="color:var(--abp)">ABP</span><span class="rname" id="abpOff" style="color:var(--mute)">A-line 없음</span><canvas id="abp"></canvas></div>
       <div class="trace"><span class="tlabel" style="color:var(--co2)">CO₂</span><span class="rname" id="capOff" style="color:var(--mute)"></span><canvas id="cap"></canvas></div>
     </div>
@@ -600,6 +602,8 @@ function fresh(key){
   frozen = true;
   $('bRun').textContent = '시작'; $('bRun').classList.add('primary');
   $('vig').textContent = (sc.ward ? '[병동] ' : '[응급실·소생실] ') + sc.vig;
+  $('locTag').textContent = sc.ward ? '병동 · EtCO₂ 없음' : '응급실 · 소생실';
+  $('locTag').classList.toggle('ward', !!sc.ward);
   for (const k of ['hx','pe','clue']) { const el = $('c-' + k); el.hidden = true; el.textContent = CLUE_LABEL[k] + ' — ' + sc[k]; }
   msg('시작을 누르면 code가 시작됩니다. 첫 행동은 직접 정하세요.');
   $('log').innerHTML = '';
