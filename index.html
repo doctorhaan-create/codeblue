@@ -319,6 +319,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     </section>
     <h2>시나리오</h2>
     <select id="scen" aria-label="시나리오"></select>
+    <select id="locSel" style="width:100%;min-height:44px" aria-label="장소"><option value="">장소: 시나리오 기본</option><option value="ward">장소: 병동</option><option value="ed">장소: 응급실·소생실</option></select>
     <div class="opt">속도
       <div class="seg" role="group" aria-label="시뮬레이션 속도">
         <button data-sp="1" aria-pressed="true">1×</button><button data-sp="2" aria-pressed="false">2×</button><button data-sp="4" aria-pressed="false">4×</button>
@@ -590,20 +591,22 @@ let S, speed = 1, frozen = true, lastReal = 0, AC = null;
 
 function fresh(key){
   const sc = SCEN[key];
+  // Location: the menu setting wins over the scenario's own default.
+  const locSel = $('locSel').value, ward = locSel === 'ward' ? true : locSel === 'ed' ? false : !!sc.ward;
   $('energy').value = 200; $('tcpRate').value = 70; $('tcpMa').value = 0;
   $('ventRR').value = 14; $('ventTV').value = 500; $('ventPeep').value = 5; $('ventFio2').value = '0.4';
   S = { key, sc, t:0, cpr:false, started:false, monitor:false, padT:null, rhythm:sc.rhythm, vfAmp:1, cprTime:0, pauseStart:0, pauses:[], cycleStart:0,
     charged:false, charging:0, shocks:0, epi:[], amio:0, lido:0, tx:{}, airway:false, checks:0, log:[], flags:{}, ended:false,
     firstShockT:null, roscAt:null, roscT:null, etco2:3, nextBeat:0, seen:{}, lastSeen:null, justShocked:false, pulsedAt:null, tutUsed:false,
-    capno: !sc.ward, capnoAt: null, aline:false, alinePending:null, bloodPending:[], access:null, accessPending:null, cline:false, bag:false, vent:false, airwayT:null, vs:{ rr:14, tv:500, peep:5, fio2:.4 }, fluidML:0, prbcU:0,
+    ward, capno: !ward, capnoAt: null, aline:false, alinePending:null, bloodPending:[], access:null, accessPending:null, cline:false, bag:false, vent:false, airwayT:null, vs:{ rr:14, tv:500, peep:5, fio2:.4 }, fluidML:0, prbcU:0,
     bp:sc.bp, bradyHr:36, sync:false, energy:+$('energy').value, chargedJ:0, sed:null, syncFail:false, escHr:32, mechT:null, tcp:{ on:false, rate:+$('tcpRate').value, mA:+$('tcpMa').value },
     adeno:0, adenoT:null, dilt:0, atro:0, atroT:null, vagal:false, stableAt:null, pauseFrom:0, pauseUntil:0, pulseT:null, initShockable:SHOCKABLE(sc.rhythm) };
   sc.start && sc.start(S);
   frozen = true;
   $('bRun').textContent = '시작'; $('bRun').classList.add('primary');
-  $('vig').textContent = (sc.ward ? '[병동] ' : '[응급실·소생실] ') + sc.vig;
-  $('locTag').textContent = sc.ward ? '병동 · EtCO₂ 없음' : '응급실 · 소생실';
-  $('locTag').classList.toggle('ward', !!sc.ward);
+  $('vig').textContent = (ward ? '[병동] ' : '[응급실·소생실] ') + sc.vig;
+  $('locTag').textContent = ward ? '병동 · EtCO₂ 없음' : '응급실 · 소생실';
+  $('locTag').classList.toggle('ward', ward);
   for (const k of ['hx','pe','clue']) { const el = $('c-' + k); el.hidden = true; el.textContent = CLUE_LABEL[k] + ' — ' + sc[k]; }
   msg('시작을 누르면 code가 시작됩니다. 첫 행동은 직접 정하세요.');
   $('log').innerHTML = '';
@@ -973,7 +976,7 @@ function coach(){
     : { id:null, what:'고품질 압박 유지', why:`EtCO₂가 없어 ROSC를 미리 알 수 없습니다. ${fmt(rem)} 뒤 rhythm check 때 맥박으로 확인합니다.` };
   if (!S.bag && !S.vent) return { id:'bBag', what:'Ambu bagging 시작', why: S.airway ? '삽관 상태 — 6초마다 1회, 압박과 비동기로.' : 'BVM 30:2, 1초에 걸쳐 가슴이 오를 만큼만.' };
   if (!S.access && !S.accessPending) return { id:'bIv', what:'IV line 확보 (안 되면 IO)', why:'압박을 멈추지 않고 약물 경로를 확보합니다. 말초 IV가 어려우면 IO.' };
-  if (S.sc.ward && !S.capno && S.capnoAt == null) return { id:'bCapno', what:'Capnography 요청', why:'병동에는 실시간 EtCO₂가 없습니다. 중환자실·마취과에 장비를 일찍 요청해 압박 질과 ROSC를 볼 수 있게 합니다. 도착 전에는 pulse check에 의존합니다.' };
+  if (S.ward && !S.capno && S.capnoAt == null) return { id:'bCapno', what:'Capnography 요청', why:'병동에는 실시간 EtCO₂가 없습니다. 중환자실·마취과에 장비를 일찍 요청해 압박 질과 ROSC를 볼 수 있게 합니다. 도착 전에는 pulse check에 의존합니다.' };
   const epiDue = !S.sc.trauma && ((le == null && (!SHOCKABLE(seen) || S.shocks >= 2)) || (le != null && S.t - le >= 180));
   if (epiDue && !S.access) return { id:null, what:'IV 확보 중 — 확보되면 epi', why:'확보될 때까지 압박의 질에 집중합니다.' };
   if (epiDue) return { id:'bEpi', what:'Epinephrine 1 mg', why: le != null ? `마지막 투여 후 ${fmt(S.t - le)}. 3–5분마다 반복합니다.` : SHOCKABLE(seen) ? '2번째 shock 후 CPR 중에 첫 epi를 줍니다.' : 'Non-shockable rhythm은 epi를 가능한 한 빨리 줍니다.' };
@@ -1349,7 +1352,7 @@ function endCode(outcome){
     if (ctl.length && S.tx.tq == null) fb.push({ t:S.t, text:'박동성 사지 출혈 — 직접 압박으로 안 되면 tourniquet', type:'warn' });
   }
   if (S.sc.tension && S.tx.ctube == null) fb.push({ t:S.t, text:'Needle 후 확정적 감압(finger thoracostomy·chest tube)이 없음 — needle은 임시 조치', type:'warn' });
-  if (S.sc.ward && !S.sc.perf && !S.capno && S.capnoAt == null) fb.push({ t:S.t, text:'병동 arrest에서 capnography를 요청하지 않음 — 압박 질과 ROSC를 EtCO₂로 볼 수 있게 일찍 요청', type:'warn' });
+  if (S.ward && !S.sc.perf && !S.capno && S.capnoAt == null) fb.push({ t:S.t, text:'병동 arrest에서 capnography를 요청하지 않음 — 압박 질과 ROSC를 EtCO₂로 볼 수 있게 일찍 요청', type:'warn' });
   if (S.padT == null) fb.push({ t:S.t, text:'패드 · 모니터를 붙이지 않음', type:'err' });
   if (S.initShockable && (S.firstShockT ?? S.t) > 180) fb.push({ t:S.firstShockT ?? S.t, text:'Shockable rhythm인데 첫 shock까지 3분 초과', type:'warn' });
   if (S.sc.perf && S.pulseT == null) fb.push({ t:S.t, text:'맥박을 확인하지 않음 — 맥박 유무가 알고리즘을 가름', type:'warn' });
@@ -1385,6 +1388,7 @@ for (const [k, sc] of Object.entries(SCEN)) $('scen').add(new Option(sc.name, k)
 $('scen').add(new Option('무작위', 'random'));
 const pick = () => { const v = $('scen').value; if (v !== 'random') return v; const ks = Object.keys(SCEN); return ks[Math.floor(Math.random()*ks.length)]; };
 $('scen').onchange = () => fresh(pick());
+$('locSel').onchange = () => fresh(S.key);
 for (const [id, label, tab] of TX) { const b = document.createElement('button'); b.id = 'tx-' + id; b.textContent = label; b.onclick = () => treat(id, label); $(tab === 'action' ? 'txAction' : 'txMed').append(b); }
 $('bIv').onclick = () => access('iv'); $('bIo').onclick = () => access('io'); $('bCline').onclick = () => access('cline');
 $('bBag').onclick = bag; $('bAline').onclick = aline; $('bCapno').onclick = capnography; $('bVent').onclick = vent;
