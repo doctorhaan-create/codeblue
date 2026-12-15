@@ -588,9 +588,9 @@ SCEN.cshock = { name:'14. 보상성 출혈성 쇼크 — 외상', rhythm:'stach'
   vig:'24세 남자. 오토바이 운전 중 승용차와 충돌해 좌측 옆구리를 부딪힘. 사고 40분 뒤 소생실 도착. 의식 명료, "배가 좀 아프다"며 말을 잘함. 구급대 측정 BP 118/78, HR 108. 아직 모니터 없음.',
   hx:'구급대원: 시속 약 50 km 충돌, 헬멧 착용, 의식 소실 없음. 현장보다 맥박이 조금씩 빨라짐. 기저질환·복용약 없음, 항응고제 없음. 마지막 식사 3시간 전.',
   pe:'의식 명료, 약간 불안해함. 호흡수 24회. 피부 창백·차갑고 축축함, 모세혈관 재충전 3초. 맥박 빠르고 약간 약함. 좌상복부 압통·근성방어, 좌측 하부 늑골 찰과상. 골반 안정, 사지 변형 없음. 양측 호흡음 동일, 기관 정중앙, 경정맥 허탈.',
-  clue:'ABGA: pH 7.28, PaCO₂ 31, HCO₃ 15, BE −11, lactate 5.6. Hb 13.4. FAST: 비장 주위·Morison pouch 액체 양성, 심낭삼출 없음, lung sliding 양측 정상. Pelvis AP: 골절 없음.',
-  fix:['mtp', 'txa', 'hemo'], fixWhy:'비장 손상으로 복강 내 출혈 — 지혈 수술·색전술과 혈액(MTP), TXA가 필요합니다.',
-  goal:'의식 명료·BP 112/76으로 괜찮아 보이지만 HR 118(shock index ≈ 1.05), 차고 축축한 피부, BE −11·lactate 5.6 = 생리적 보상에 가려진 출혈성 쇼크. 젊은 환자는 순환 혈액 30% 이상을 잃을 때까지 혈압이 버팁니다. 초기 Hb는 출혈량을 반영하지 못합니다. 모니터·맥박·IV → ABGA·FAST로 출혈원(비장) 확인 → MTP 조기 활성화(BE −10 미만은 Mutschler class IV) + TXA 1 g(손상 3시간 이내) → 외상외과·IR에 확정적 지혈 연락 → 결정질 최소화, 두부 손상이 없으므로 지혈 전까지 SBP 80–90 허용 → pRBC 2 units와 지혈 연락이 갖춰지면 약 20초 뒤 HR 98로 안정. 혈액 없이 약 4분이 지나면 보상이 무너져 BP 82/50·혼돈, 그 뒤 3분 안에 수혈·지혈이 없으면 PEA. 결정질 1 L를 넘기면 보상 실패가 앞당겨짐. 지혈 연락 없이 수혈만 하면 일시적으로 반응했다가 다시 무너짐.',
+  clue:'ABGA: pH 7.28, PaCO₂ 31, HCO₃ 15, BE −11, lactate 5.6, iCa 1.04 mmol/L. Hb 13.4. FAST: 비장 주위·Morison pouch 액체 양성, 심낭삼출 없음, lung sliding 양측 정상. Pelvis AP: 골절 없음.',
+  fix:['mtp', 'txa', 'hemo', 'ca'], fixWhy:'비장 손상으로 복강 내 출혈 — 지혈 수술·색전술과 혈액(MTP), TXA, 그리고 수혈 citrate로 떨어지는 칼슘 보충이 필요합니다.',
+  goal:'의식 명료·BP 112/76으로 괜찮아 보이지만 HR 118(shock index ≈ 1.05), 차고 축축한 피부, BE −11·lactate 5.6 = 생리적 보상에 가려진 출혈성 쇼크. 젊은 환자는 순환 혈액 30% 이상을 잃을 때까지 혈압이 버팁니다. 초기 Hb는 출혈량을 반영하지 못합니다. 모니터·맥박·IV → ABGA·FAST로 출혈원(비장) 확인 → MTP 조기 활성화(BE −10 미만은 Mutschler class IV) + TXA 1 g(손상 3시간 이내) → 외상외과·IR에 확정적 지혈 연락 → MTP 중 이온화 Ca 1.1 mmol/L 미만(이 환자 1.04)이면 calcium gluconate 10% 30 mL. 산증은 관류 저하의 결과라 NaHCO₃가 아니라 혈액·지혈로 교정(pH 7.28). 결정질 최소화, 두부 손상이 없으므로 지혈 전까지 SBP 80–90 허용 → pRBC 2 units와 지혈 연락이 갖춰지면 약 20초 뒤 HR 98로 안정. 혈액 없이 약 4분이 지나면 보상이 무너져 BP 82/50·혼돈, 그 뒤 3분 안에 수혈·지혈이 없으면 PEA. 결정질 1 L를 넘기면 보상 실패가 앞당겨짐. 지혈 연락 없이 수혈만 하면 일시적으로 반응했다가 다시 무너짐.',
   start(s){ s.shockHr = 118; s.decompAt = 240; },
   tick(s){
     if (s.rhythm === 'pea_narrow') { if (!s.roscAt && s.prbcU >= 2 && s.tx.hemo != null) s.roscAt = s.t + 20; return; }
@@ -1013,6 +1013,7 @@ function coach(){
       if (S.tx.mtp == null) return { id:'tx-mtp', what:'MTP 활성화', why:'BE −11(−10 미만), lactate 5.6, FAST 양성 — 보상된 출혈성 쇼크입니다. 혈압이 떨어질 때까지 기다리지 말고 혈액을 먼저 부릅니다.' };
       if (S.tx.txa == null) return { id:'tx-txa', what:'Tranexamic acid 1 g', why:'외상 출혈은 손상 3시간 이내 TXA 1 g을 10분에 걸쳐, 이어서 1 g을 8시간에 걸쳐 줍니다.' };
       if (S.tx.hemo == null) return { id:'tx-hemo', what:'외상외과 · IR 연락', why:'출혈원은 비장입니다. 수혈은 시간을 버는 것이고, 멈추는 것은 수술이나 색전술입니다.' };
+      if (S.tx.ca == null) return { id:'tx-ca', what:'Calcium gluconate 10% 30 mL', why:'iCa 1.04 mmol/L. 수혈 혈액의 citrate가 칼슘을 더 끌어내려 응고와 심근 수축을 떨어뜨립니다. MTP 중에는 iCa 1.1 이상을 유지합니다. 산증(pH 7.28)은 NaHCO₃가 아니라 혈액과 지혈로 교정합니다.' };
       if (parseInt(S.bp) < 90 && S.prbcU === 0 && S.fluidML < 500) return { id:'bNs500', what:'N/S 500 mL — 피 올 때까지', why:'보상이 무너졌습니다. 혈액 도착 전까지 결정질로 bridging하되 총 1 L 이내, 목표 SBP 80–90.' };
       return { id:null, what:'혈액 도착 대기 · 재평가', why: S.bloodPending.length ? `첫 cooler 도착까지 ${Math.ceil(S.bloodPending[0].at - S.t)}초. 결정질은 아끼고 체온을 지킵니다.` : '가온·가압으로 수혈하며 HR, 혈압, 의식을 다시 봅니다.' };
     }
@@ -1316,6 +1317,8 @@ function treat(id, label){
     if (S.rhythm === 'af') S.sc.onRate && S.sc.onRate(S);
   }
   else if (id === 'insulin') log(label + (S.sc.hyperK ? ' — K를 세포 안으로, 이후 1시간 혈당 감시' : ' — 고칼륨혈증 근거 없음, 저혈당 위험'), S.sc.hyperK ? 'good' : 'warn');
+  else if (id === 'bicarb' && S.sc.cshock) log(label + ' — 출혈로 생긴 젖산 산증, 혈액·지혈로 교정. 이온화 Ca를 더 떨어뜨리고 CO₂를 만듦', 'warn');
+  else if (id === 'ca' && S.sc.cshock) log(label + ' — 수혈 citrate로 인한 저칼슘 교정(iCa 1.1 mmol/L 이상 유지)', 'good');
   else if (id === 'ca') log(label + (S.sc.hyperK ? ' — 심근 안정화(CaCl₂ 대신 gluconate는 3배 용량)' : ''), S.sc.hyperK ? 'good' : 'info');
   else if (id === 'ctube' && !S.sc.tension) log(label + ' — 기흉 근거 없음', 'warn');
   else if (id === 'ctube') log(label + (S.tx.needle != null ? ' — needle 후 확정적 감압' : ' — needle 없이 바로 확정적 감압'), 'good');
@@ -1443,6 +1446,7 @@ function endCode(outcome){
     if (S.seen.clue == null) fb.push({ t:S.t, text:'ABGA·FAST를 확인하지 않음 — 정상 혈압 뒤의 저관류(BE −11, lactate 5.6)와 출혈원을 놓침', type:'warn' });
     if (S.tx.mtp == null) fb.push({ t:S.t, text: S.prbcU >= 2 ? 'MTP 대신 단위 수혈 — BE −10 미만·FAST 양성이면 MTP 기준' : '혈액을 충분히 주지 않음 — 보상된 출혈성 쇼크는 혈압이 떨어지기 전에 MTP', type: S.prbcU >= 2 ? 'warn' : 'err' });
     else if (S.tx.mtp > 180) fb.push({ t:S.tx.mtp, text:`MTP까지 ${fmt(S.tx.mtp)} — 혈압이 버티는 보상기에 일찍`, type:'warn' });
+    if (S.tx.mtp != null && S.tx.ca == null) fb.push({ t:S.t, text:'MTP 중 칼슘을 보충하지 않음 — iCa 1.04, citrate로 더 떨어져 응고장애·심근 억제', type:'warn' });
     if (S.tx.txa == null) fb.push({ t:S.t, text:'TXA를 주지 않음 — 외상 출혈은 손상 3시간 이내 1 g', type:'warn' });
     if (S.tx.hemo == null) fb.push({ t:S.t, text:'외상외과·IR에 확정적 지혈을 연락하지 않음 — 수혈은 시간을 벌 뿐', type:'err' });
     if (S.arrestT != null) fb.push({ t:S.arrestT, text:'출혈성 쇼크가 PEA arrest로 진행 — 보상기에 혈액과 확정적 지혈이 필요했음', type:'err' });
