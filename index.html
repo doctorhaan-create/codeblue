@@ -432,9 +432,9 @@ const $ = id => document.getElementById(id);
 const RNAME = { vf:'Ventricular fibrillation', vt:'Monomorphic VT', torsades:'Torsades de pointes', asystole:'Asystole',
   pea_wide:'Wide-complex bradycardia', pea_narrow:'Sinus tachycardia', rosc:'Sinus rhythm',
   svt:'Narrow-complex tachycardia (SVT)', brady:'Sinus bradycardia', stable:'Sinus rhythm',
-  vtp:'Monomorphic VT (맥박 있음)', chb:'3rd-degree AV block', af:'Atrial fibrillation (RVR)', afrate:'Atrial fibrillation (rate controlled)' };
+  vtp:'Monomorphic VT (맥박 있음)', stach:'Sinus tachycardia (맥박 있음)', chb:'3rd-degree AV block', af:'Atrial fibrillation (RVR)', afrate:'Atrial fibrillation (rate controlled)' };
 const SHOCKABLE = r => r === 'vf' || r === 'vt' || r === 'torsades';
-const PERF = new Set(['svt', 'vtp', 'brady', 'chb', 'af', 'afrate', 'stable']);  // rhythms with a pulse
+const PERF = new Set(['svt', 'vtp', 'stach', 'brady', 'chb', 'af', 'afrate', 'stable']);  // rhythms with a pulse
 const RDESC = { vf:'VF — 불규칙하고 형태 없는 파형, QRS 구분 불가. Shockable.', vt:'VT — 넓고 규칙적인 빠른 QRS. 맥박 없으면 shockable.',
   torsades:'Torsades — QRS 진폭이 꼬이듯 커졌다 작아지는 다형성 VT. Shockable.', asystole:'Asystole — 거의 평탄한 선. 리드 연결과 gain 확인. Non-shockable.',
   pea_wide:'넓은 QRS 서맥, 뾰족한 T — organized rhythm. 맥박 없으면 PEA. 고칼륨혈증 모양.',
@@ -442,6 +442,7 @@ const RDESC = { vf:'VF — 불규칙하고 형태 없는 파형, QRS 구분 불�
   svt:'좁은 QRS, 규칙적, 180회 이상, P파 안 보임 — SVT(AVNRT 등).', brady:'P–QRS 1:1, 느린 동성 리듬.', stable:'정상 동성 리듬.',
   vtp:'넓은 QRS 규칙적 빈맥 170회, AV dissociation — 단형 VT. 맥박이 있으면 sync cardioversion 대상.',
   chb:'P파와 넓은 QRS가 따로 뜀 — 3도 방실차단, 심실 이탈 리듬. Pacing spike 뒤 넓은 QRS가 따라오면 전기적 capture.',
+  stach:'P파가 있는 좁은 QRS 규칙적 빈맥 — 동성빈맥. 리듬 문제가 아니라 원인(출혈·통증·저산소·발열)을 찾습니다.',
   af:'P파 없이 불규칙하게 불규칙한 좁은 QRS 빈맥, 기저선이 잘게 떨림 — AF with RVR.', afrate:'여전히 불규칙한 AF지만 심박수 90회대로 조절됨.' };
 
 // One-shot treatments: [id, label, tab]. 'med' items need IV/IO access.
@@ -449,6 +450,7 @@ const TX = [
   ['press','Direct pressure · packing','action'], ['tq','Tourniquet','action'],
   ['needle','Needle decompression','action'], ['ctube','Finger thoracostomy / chest tube','action'], ['pericardio','Pericardiocentesis','action'], ['binder','Pelvic binder','action'],
   ['ca','Calcium gluconate 10% 30 mL','med'], ['insulin','RI 10 U + D50W 50 mL','med'], ['bicarb','NaHCO₃ 50 mEq','med'], ['mg','MgSO₄ 2 g','med'],
+  ['hemo','외상외과·IR 연락 (수술·색전술)','action'],
   ['d50','D50W 50 mL','med'], ['txa','Tranexamic acid 1 g','med'], ['tpa','Thrombolysis (tPA)','med'], ['metop','Metoprolol 5 mg IV','med'], ['digoxin','Digoxin 0.25 mg IV','med'],
 ];
 const TXL = Object.fromEntries(TX.map(([id, l]) => [id, l]).concat([['mtp', 'MTP 활성화']]));
@@ -582,6 +584,33 @@ SCEN.afhf = { name:'13. AF RVR + HFrEF — amiodarone', rhythm:'af', perf:true, 
   onAmio(s){ stabilize(s, 90); },
   tick(s){ if (s.rhythm === 'af' && s.tx.digoxin != null) stabilize(s, 120); },
   onShock(s){ if (SHOCKABLE(s.rhythm)) rosc(s); } };
+SCEN.cshock = { name:'14. 보상성 출혈성 쇼크 — 외상', rhythm:'stach', perf:true, bleed:true, trauma:true, cshock:true, bp:'112/76', spo2:97, stableHr:98, roscHr:112,
+  vig:'24세 남자. 오토바이 운전 중 승용차와 충돌해 좌측 옆구리를 부딪힘. 사고 40분 뒤 소생실 도착. 의식 명료, "배가 좀 아프다"며 말을 잘함. 구급대 측정 BP 118/78, HR 108. 아직 모니터 없음.',
+  hx:'구급대원: 시속 약 50 km 충돌, 헬멧 착용, 의식 소실 없음. 현장보다 맥박이 조금씩 빨라짐. 기저질환·복용약 없음, 항응고제 없음. 마지막 식사 3시간 전.',
+  pe:'의식 명료, 약간 불안해함. 호흡수 24회. 피부 창백·차갑고 축축함, 모세혈관 재충전 3초. 맥박 빠르고 약간 약함. 좌상복부 압통·근성방어, 좌측 하부 늑골 찰과상. 골반 안정, 사지 변형 없음. 양측 호흡음 동일, 기관 정중앙, 경정맥 허탈.',
+  clue:'ABGA: pH 7.28, PaCO₂ 31, HCO₃ 15, BE −11, lactate 5.6. Hb 13.4. FAST: 비장 주위·Morison pouch 액체 양성, 심낭삼출 없음, lung sliding 양측 정상. Pelvis AP: 골절 없음.',
+  fix:['mtp', 'txa', 'hemo'], fixWhy:'비장 손상으로 복강 내 출혈 — 지혈 수술·색전술과 혈액(MTP), TXA가 필요합니다.',
+  goal:'의식 명료·BP 112/76으로 괜찮아 보이지만 HR 118(shock index ≈ 1.05), 차고 축축한 피부, BE −11·lactate 5.6 = 생리적 보상에 가려진 출혈성 쇼크. 젊은 환자는 순환 혈액 30% 이상을 잃을 때까지 혈압이 버팁니다. 초기 Hb는 출혈량을 반영하지 못합니다. 모니터·맥박·IV → ABGA·FAST로 출혈원(비장) 확인 → MTP 조기 활성화(BE −10 미만은 Mutschler class IV) + TXA 1 g(손상 3시간 이내) → 외상외과·IR에 확정적 지혈 연락 → 결정질 최소화, 두부 손상이 없으므로 지혈 전까지 SBP 80–90 허용 → pRBC 2 units와 지혈 연락이 갖춰지면 약 20초 뒤 HR 98로 안정. 혈액 없이 약 4분이 지나면 보상이 무너져 BP 82/50·혼돈, 그 뒤 3분 안에 수혈·지혈이 없으면 PEA. 결정질 1 L를 넘기면 보상 실패가 앞당겨짐. 지혈 연락 없이 수혈만 하면 일시적으로 반응했다가 다시 무너짐.',
+  start(s){ s.shockHr = 118; s.decompAt = 240; },
+  tick(s){
+    if (s.rhythm === 'pea_narrow') { if (!s.roscAt && s.prbcU >= 2 && s.tx.hemo != null) s.roscAt = s.t + 20; return; }
+    if (s.rhythm !== 'stach') return;
+    if (s.prbcU >= 2 && s.tx.hemo != null) { stabilize(s, 20); return; }
+    if (s.prbcU >= 2 && !s.flags.transient) {  // blood without source control buys time only
+      s.flags.transient = s.t; s.decompAt = Math.max(s.decompAt, s.t + 150);
+      if (s.flags.decomp) { s.flags.decomp = 0; s.shockHr = 110; s.bp = '104/66'; }
+      hidden(s, 'pRBC로 일시 반응 — 출혈원은 그대로, 확정적 지혈 필요');
+    }
+    if (s.fluidML > 1000 && !s.flags.dil) { s.flags.dil = 1; s.decompAt = Math.min(s.decompAt, s.t + 20); hidden(s, '결정질 1 L 초과 — 희석성 응고장애·저체온, 보상 실패가 앞당겨짐'); }
+    if (!s.flags.decomp && s.t >= s.decompAt) {
+      s.flags.decomp = s.t; s.flags.wasDecomp = 1; s.shockHr = 138; s.bp = '82/50';
+      hidden(s, '보상 실패 — HR 138, BP 82/50, 의식 혼돈'); msg('환자가 대답이 느려지고 혼돈스러워합니다. 피부가 더 차갑습니다.');
+    }
+    if (s.flags.decomp && s.t >= s.flags.decomp + 180) {
+      s.rhythm = 'pea_narrow'; s.stableAt = null; s.arrestT = s.t;
+      hidden(s, 'PEA arrest — 출혈량이 순환 혈액의 40%를 넘음'); msg('환자가 반응이 없습니다. 맥박이 만져지지 않습니다.');
+    }
+  } };
 // A rate-control drug that drops the pressure turns stable AF into unstable AF (needs cardioversion).
 function worsen(drug){ S.bp = '78/44'; S.stableAt = null; hidden(S, `${drug} 후 혈압 78/44 — 불안정 AF`); msg('혈압이 78/44로 떨어졌습니다. 의식이 처집니다.'); }
 ['asys', 'hyperk', 'brady', 'chb'].forEach(k => { SCEN[k].ward = true; });
@@ -622,6 +651,9 @@ const LOC_TEXT = {
         hxWard:'간호사: 수술 전 심전도는 정상 동율동. 수술 직후부터 가끔 두근거렸다고 하는데 정확한 시작 시점은 모름. 예방 용량 heparin만 맞는 중이고 치료 용량 항응고는 없음. HTN, 당뇨.' },
   afhf: { vigEd:'68세 남자. 확장성 심근병증으로 외래 추적 중. 사흘 전부터 숨이 차고 오늘 두근거림이 심해져 응급실 내원. 앉아서 숨을 쉼. 아직 모니터 없음.',
         vigWard:'68세 남자. 확장성 심근병증, 심부전 악화로 입원 2일째. 오늘 아침 숨이 더 차고 두근거림이 심해짐. 앉아서 숨을 쉼. 말초 IV 있음, 모니터 없음.' },
+  cshock: { vigEd:'24세 남자. 오토바이 운전 중 승용차와 충돌해 좌측 옆구리를 부딪힘. 사고 40분 뒤 소생실 도착. 의식 명료, "배가 좀 아프다"며 말을 잘함. 구급대 측정 BP 118/78, HR 108. 아직 모니터 없음.',
+        vigWard:'24세 남자. 이틀 전 오토바이 사고로 비장 손상(grade III), 보존적 치료로 외상 병동 입원 중. 화장실에 다녀온 뒤 왼쪽 어깨와 배가 아프다며 식은땀을 흘림. 의식 명료, 말 잘함. 말초 IV 있음, 모니터 없음.',
+        hxWard:'간호사: 입원 시 Hb 13.8, 오늘 아침 12.9. 2시간 전 활력징후 BP 124/78, HR 88. 지금은 "조금 어지럽다"고 함. 항응고제 없음, 두부 손상 없음.' },
 };
 for (const [k, t] of Object.entries(LOC_TEXT)) Object.assign(SCEN[k], t);
 const locText = k => (S.ward ? S.sc[k + 'Ward'] : S.sc[k + 'Ed']) || S.sc[k];
@@ -691,6 +723,7 @@ function rhythmV(tt){
     case 'vtp': { const ph = (tt % (60/170)) / (60/170); return .95*Math.sin(P*ph) + .25*Math.sin(2*P*ph+.5); }
     case 'brady': case 'chb': return bradyV(tt);
     case 'stable': return sinus(tt, S.sc.stableHr);
+    case 'stach': return sinus(tt, S.shockHr);
     case 'vf': return S.vfAmp * (.45*Math.sin(P*4.6*tt) + .25*Math.sin(P*6.9*tt+1.3) + .18*Math.sin(P*3.1*tt+.7)) * (.55 + .45*Math.sin(P*.17*tt));
     case 'vt': { const ph = (tt % (60/190)) / (60/190); return .95*Math.sin(P*ph) + .25*Math.sin(2*P*ph+.5); }
     case 'torsades': return .9*Math.sin(P*3.8*tt) * (.2 + .8*Math.abs(Math.sin(P*.22*tt)));
@@ -738,7 +771,7 @@ function ecgV(tt){
 function hrNum(){
   const r = S.rhythm;
   if ((r === 'brady' || r === 'chb') && captured()) return S.tcp.rate;
-  return { svt:188, vtp:170, brady:S.bradyHr, chb:S.escHr, af:S.afHr || 148, afrate:S.sc.stableHr, stable:S.sc.stableHr, rosc:S.sc.roscHr }[r] ?? null;
+  return { svt:188, vtp:170, stach:S.shockHr, brady:S.bradyHr, chb:S.escHr, af:S.afHr || 148, afrate:S.sc.stableHr, stable:S.sc.stableHr, rosc:S.sc.roscHr }[r] ?? null;
 }
 function bpNow(){
   if (S.rhythm === 'rosc') return '104/62';
@@ -855,7 +888,7 @@ function render(){
   if (!S.monitor) { $('hrK').textContent = 'HR'; hrEl.textContent = '---'; }
   else if (S.cpr) { $('hrK').textContent = 'CPR'; hrEl.textContent = '110'; }
   else { $('hrK').textContent = 'HR';
-    const r = S.rhythm; hrEl.textContent = r==='vf'||r==='torsades' ? '---' : r==='vt' ? '190' : r==='asystole' ? '0' : r==='pea_wide' ? '36' : r==='pea_narrow' ? '124' : r==='svt' ? '188' : r==='vtp' ? '170' : (r==='brady'||r==='chb') && captured() ? S.tcp.rate : r==='brady' ? S.bradyHr : r==='chb' ? S.escHr : r==='af' ? Math.round((S.afHr || 148) - 2 + 8 * Math.sin(S.t * 1.7)) : r==='afrate' || r==='stable' ? S.sc.stableHr : S.sc.roscHr; }
+    const r = S.rhythm; hrEl.textContent = r==='vf'||r==='torsades' ? '---' : r==='vt' ? '190' : r==='asystole' ? '0' : r==='pea_wide' ? '36' : r==='pea_narrow' ? '124' : r==='svt' ? '188' : r==='vtp' ? '170' : r==='stach' ? S.shockHr : (r==='brady'||r==='chb') && captured() ? S.tcp.rate : r==='brady' ? S.bradyHr : r==='chb' ? S.escHr : r==='af' ? Math.round((S.afHr || 148) - 2 + 8 * Math.sin(S.t * 1.7)) : r==='afrate' || r==='stable' ? S.sc.stableHr : S.sc.roscHr; }
   $('co2').textContent = S.capno && (S.started || !arrest()) ? Math.round(S.etco2) : '--';
   $('capOff').textContent = S.capno ? '' : S.capnoAt != null ? `장비 도착까지 ${Math.ceil(S.capnoAt - S.t)}초` : 'EtCO₂ 없음 (병동)';
   $('bCapno').disabled = S.capno || S.capnoAt != null;
@@ -871,7 +904,7 @@ function render(){
   const le = S.epi[S.epi.length-1], ve = $('vEpi'); ve.className = 'n';
   if (le == null) ve.textContent = '--'; else { const d = S.t - le; ve.textContent = fmt(d); if (d > 300) ve.classList.add('bad'); else if (d >= 180) ve.classList.add('warn'); }
   $('vSh').textContent = S.shocks;
-  $('vCcf').textContent = S.t > 5 ? Math.round(100 * S.cprTime / S.t) + '%' : '--';
+  $('vCcf').textContent = S.t - (S.arrestT || 0) > 5 ? Math.round(100 * S.cprTime / (S.t - (S.arrestT || 0))) + '%' : '--';
   $('vAir').textContent = S.vent ? `Vent RR ${S.vs.rr}` : S.airway ? (S.bag ? 'ETT · bag' : 'ETT · 환기 없음') : S.bag ? 'BVM 30:2' : !arrest() ? '자발호흡' : '환기 없음';
   $('bBag').setAttribute('aria-pressed', S.bag); $('bVent').classList.toggle('on', S.vent);
   $('bVent').firstChild.textContent = S.vent ? 'Ventilator 분리' : 'Ventilator 연결';
@@ -974,6 +1007,15 @@ function coach(){
       if (!captured()) return { id:'tcpMa', what:'출력(mA) 올리기', why:'Spike마다 넓은 QRS와 T파가 따라올 때까지 mA를 올립니다(전기적 capture).' };
       return { id:'bPulse', what:'기계적 capture 확인', why:'대퇴맥박이 pacing rate와 같은지 봅니다. 경동맥은 근육 경련 때문에 헷갈리기 쉽습니다.' };
     }
+    if (r === 'stach') {
+      if (S.stableAt != null) return { id:null, what:'수혈 반응 평가', why:'HR, 혈압, 의식, 피부를 다시 봅니다. 지혈 전까지는 혈압을 정상으로 올리려 하지 않습니다.' };
+      if (S.seen.clue == null) return { id:'bClue', what:'ABGA · FAST 확인', why:`HR ${S.shockHr}, BP ${S.bp} — shock index(HR/SBP)가 1을 넘습니다. 혈압이 정상이어도 BE·lactate가 숨은 저관류를, FAST가 출혈원을 보여 줍니다.` };
+      if (S.tx.mtp == null) return { id:'tx-mtp', what:'MTP 활성화', why:'BE −11(−10 미만), lactate 5.6, FAST 양성 — 보상된 출혈성 쇼크입니다. 혈압이 떨어질 때까지 기다리지 말고 혈액을 먼저 부릅니다.' };
+      if (S.tx.txa == null) return { id:'tx-txa', what:'Tranexamic acid 1 g', why:'외상 출혈은 손상 3시간 이내 TXA 1 g을 10분에 걸쳐, 이어서 1 g을 8시간에 걸쳐 줍니다.' };
+      if (S.tx.hemo == null) return { id:'tx-hemo', what:'외상외과 · IR 연락', why:'출혈원은 비장입니다. 수혈은 시간을 버는 것이고, 멈추는 것은 수술이나 색전술입니다.' };
+      if (parseInt(S.bp) < 90 && S.prbcU === 0 && S.fluidML < 500) return { id:'bNs500', what:'N/S 500 mL — 피 올 때까지', why:'보상이 무너졌습니다. 혈액 도착 전까지 결정질로 bridging하되 총 1 L 이내, 목표 SBP 80–90.' };
+      return { id:null, what:'혈액 도착 대기 · 재평가', why: S.bloodPending.length ? `첫 cooler 도착까지 ${Math.ceil(S.bloodPending[0].at - S.t)}초. 결정질은 아끼고 체온을 지킵니다.` : '가온·가압으로 수혈하며 HR, 혈압, 의식을 다시 봅니다.' };
+    }
     if (r === 'svt') {
       if (S.stableAt != null) return { id:null, what:'전환 중', why: S.dilt ? 'Diltiazem은 adenosine보다 느립니다. 1–2분 지켜보며 혈압을 다시 잽니다.' : 'Adenosine 후 잠깐 멈췄다가 sinus rhythm이 나옵니다.' };
       if (!S.vagal) return { id:'bVagal', what:'Vagal maneuver', why:'안정적인 좁은 QRS 규칙적 빈맥은 vagal maneuver를 먼저 해 봅니다.' };
@@ -1046,7 +1088,7 @@ function toggleCPR(){
   if (!live()) return;
   if (!S.cpr) {
     if (PERF.has(S.rhythm)) log('맥박 있는 환자에게 흉부압박', 'err');
-    if (!S.started) { S.started = true; if (!S.sc.perf) log(`흉부압박 시작 (인지 후 ${S.t.toFixed(0)}초)`, S.t <= 10 ? 'good' : 'warn'); }
+    if (!S.started) { S.started = true; const since = S.t - (S.arrestT || 0); if (!S.sc.perf || S.arrestT != null) log(`흉부압박 시작 (인지 후 ${since.toFixed(0)}초)`, since <= 10 ? 'good' : 'warn'); }
     else { const p = S.t - S.pauseStart; S.pauses.push(p);
       log(`압박 재개 — hands-off ${p.toFixed(0)}초`, p > 10 ? 'warn' : 'info'); }
     S.cpr = true; S.justShocked = false; S.cycleStart = S.t; S.nextBeat = S.t; msg('압박 중: 100–120/min, 5–6 cm, 완전 이완');
@@ -1172,6 +1214,7 @@ function diltiazem(){
   else if (S.rhythm === 'brady' || S.rhythm === 'chb') { type = 'err'; note = ' — 서맥에 CCB'; }
   else if (S.rhythm === 'vtp') { type = 'err'; note = ' — wide QRS 빈맥(VT)에 CCB, 혈역학 붕괴'; S.dilt++; log(`Diltiazem ${dose} IV${note}`, type); S.rhythm = 'vt'; hidden(S, 'Diltiazem 후 혈압 붕괴 — pulseless VT'); return; }
   else if (S.rhythm === 'af' && S.sc.hfref) { S.dilt++; log(`Diltiazem ${dose} IV — HFrEF·심부전에 CCB, 음성 근수축으로 혈압 저하`, 'err'); worsen('Diltiazem'); return; }
+  else if (S.rhythm === 'stach') { type = 'err'; note = ' — 출혈성 쇼크의 보상성 동성빈맥, rate control은 보상을 무너뜨림'; }
   else if (parseInt(S.bp) < 90) { type = 'err'; note = ' — 저혈압에 CCB'; }
   else if (S.rhythm !== 'svt' && S.rhythm !== 'af') { type = 'warn'; note = ' — 적응증 없음'; }
   else if (S.seen.clue == null) { type = 'warn'; note = ' — 12-lead로 wide QRS·pre-excitation 확인 전 투여'; }
@@ -1243,7 +1286,7 @@ function pulse(){
     const hr = hrNum() ?? S.sc.stableHr;
     if (S.tcp.on) log(`Pulse check — 맥박 ${hr}회, pacing spike는 보이지만 capture 없음`, 'info');
     else log(`Pulse check — 맥박 있음, ${hr}회` + (S.monitor ? `, BP ${S.bp}` : ''), firstPulse ? 'good' : 'info');
-    msg('맥박이 있습니다. Arrest가 아니라 빈맥·서맥 알고리즘입니다.'); return;
+    msg(S.rhythm === 'stach' ? '맥박이 빠르고 약합니다. 리듬보다 원인을 찾으세요.' : '맥박이 있습니다. Arrest가 아니라 빈맥·서맥 알고리즘입니다.'); return;
   }
   if (S.rhythm === 'rosc') { log('Pulse check — ' + (S.aline ? 'A-line에 박동성 파형 104/62, ' : '') + '경동맥 맥박 촉지, ROSC 확인', 'good'); endCode(true); return; }
   if (SHOCKABLE(S.rhythm) || S.rhythm === 'asystole') { log('Pulse check — 맥박 없음. VF/asystole에서는 pulse check 대신 바로 다음 행동', 'warn'); msg('맥박 없음.'); }
@@ -1264,6 +1307,8 @@ function treat(id, label){
   if (id === 'txa' && !S.sc.bleed) log(label + ' — 출혈 근거 없음', 'warn');
   else if (id === 'metop' && S.sc.hfref && S.rhythm === 'af') { log(label + ' — 비대상성 HFrEF에 beta-blocker 정주, 혈압 저하', 'err'); worsen('Metoprolol'); }
   else if (id === 'digoxin') log(label + (S.rhythm === 'af' ? (S.sc.hfref ? ' — HFrEF에서 rate control, 효과는 느림' : ' — 효과가 느려 2차 약제') : ' — 적응증 없음'), S.rhythm === 'af' ? (S.sc.hfref ? 'good' : 'info') : 'warn');
+  else if (id === 'metop' && S.rhythm === 'stach') log(label + ' — 출혈성 쇼크의 보상성 동성빈맥에 beta-blocker, 보상을 무너뜨림', 'err');
+  else if (id === 'hemo') log(label + (S.sc.bleed ? ' — 출혈원의 확정적 지혈' : ' — 출혈 근거 없음'), S.sc.bleed ? 'good' : 'warn');
   else if (id === 'metop' && parseInt(S.bp) < 90) log(label + ' — 저혈압에 beta-blocker', 'err');
   else if (id === 'metop' && S.dilt && S.rhythm === 'af') { log(label + ' — diltiazem에 이어 beta-blocker 정주, 서맥·저혈압 위험', 'warn'); S.sc.onRate && S.sc.onRate(S); }
   else if (id === 'metop') {
@@ -1362,7 +1407,7 @@ function endCode(outcome){
   S.ended = true; S.cpr = false; frozen = true;
   if (!roscOk) log(perf ? '종료 (안정화 안 됨)' : 'Code 종료 (ROSC 확인 없음)', 'warn');
   const warns = S.log.filter(e => e.type === 'warn'), errs = S.log.filter(e => e.type === 'err');
-  const ccf = S.t > 0 ? 100 * S.cprTime / S.t : 0;
+  const codeT = S.t - (S.arrestT || 0), ccf = codeT > 0 ? 100 * S.cprTime / codeT : 0;  // arrest that began mid-run counts from its start
   const longP = S.pauses.length ? Math.max(...S.pauses) : 0;
   $('dbTitle').textContent = (S.tutUsed ? '[튜토리얼] ' : '') + (outcome === 'stable' ? '안정화 — ' : roscOk ? 'ROSC 확인 — ' : '종료 — ') + S.sc.name;
   const firstEpi = S.epi.length ? fmt(S.epi[0]) : '없음';
@@ -1372,11 +1417,13 @@ function endCode(outcome){
   const M = perf ? [
     ['총 시간', fmt(S.t)], ['모니터 부착까지', S.padT == null ? '부착 안 함' : fmt(S.padT)],
     ['첫 pulse check', S.pulseT == null ? '안 함' : fmt(S.pulseT)],
-    ['Adenosine', S.adeno + '회'], ['Diltiazem', S.dilt + '회'], ['Atropine', S.atro + '회'], ['Shock', S.shocks + '회'],
-    ['TCP 기계적 capture', S.mechT == null ? '—' : fmt(S.mechT)],
+    ...(S.sc.cshock ? [] : [['Adenosine', S.adeno + '회'], ['Diltiazem', S.dilt + '회'], ['Atropine', S.atro + '회'], ['Shock', S.shocks + '회'],
+    ['TCP 기계적 capture', S.mechT == null ? '—' : fmt(S.mechT)]]),
     ['안정화', stableT ? fmt(stableT.t) : '없음'],
+    ...(S.sc.cshock ? [['MTP 활성화', S.tx.mtp == null ? '안 함' : fmt(S.tx.mtp)], ['TXA', S.tx.txa == null ? '안 함' : fmt(S.tx.txa)],
+      ['지혈 연락', S.tx.hemo == null ? '안 함' : fmt(S.tx.hemo)], ['결정질', S.fluidML + ' mL']] : []),
   ] : [
-    ['총 code 시간', fmt(S.t)], ['압박 시작까지', firstCPR ? fmt(firstCPR.t) : '시작 안 함'],
+    ['총 code 시간', fmt(codeT)], ['압박 시작까지', firstCPR ? fmt(firstCPR.t - (S.arrestT || 0)) : '시작 안 함'],
     ['패드 부착까지', S.padT == null ? '부착 안 함' : fmt(S.padT)],
     ['CCF', Math.round(ccf) + '%' + (ccf >= 80 ? ' ✓' : '')], ['최장 hands-off', longP.toFixed(0) + ' s'],
     ['>10초 중단', S.pauses.filter(p => p > 10).length + '회'], ['첫 shock', S.firstShockT == null ? '없음' : fmt(S.firstShockT)],
@@ -1391,6 +1438,15 @@ function endCode(outcome){
     if (!ctl.length) fb.push({ t:S.t, text:'대량 외부 출혈을 지혈하지 않음 — 직접 압박·tourniquet이 최우선', type:'err' });
     else if (Math.min(...ctl) > 60) fb.push({ t:Math.min(...ctl), text:`첫 지혈까지 ${fmt(Math.min(...ctl))} — 압박과 동시에 바로`, type:'warn' });
     if (ctl.length && S.tx.tq == null) fb.push({ t:S.t, text:'박동성 사지 출혈 — 직접 압박으로 안 되면 tourniquet', type:'warn' });
+  }
+  if (S.sc.cshock) {
+    if (S.seen.clue == null) fb.push({ t:S.t, text:'ABGA·FAST를 확인하지 않음 — 정상 혈압 뒤의 저관류(BE −11, lactate 5.6)와 출혈원을 놓침', type:'warn' });
+    if (S.tx.mtp == null) fb.push({ t:S.t, text: S.prbcU >= 2 ? 'MTP 대신 단위 수혈 — BE −10 미만·FAST 양성이면 MTP 기준' : '혈액을 충분히 주지 않음 — 보상된 출혈성 쇼크는 혈압이 떨어지기 전에 MTP', type: S.prbcU >= 2 ? 'warn' : 'err' });
+    else if (S.tx.mtp > 180) fb.push({ t:S.tx.mtp, text:`MTP까지 ${fmt(S.tx.mtp)} — 혈압이 버티는 보상기에 일찍`, type:'warn' });
+    if (S.tx.txa == null) fb.push({ t:S.t, text:'TXA를 주지 않음 — 외상 출혈은 손상 3시간 이내 1 g', type:'warn' });
+    if (S.tx.hemo == null) fb.push({ t:S.t, text:'외상외과·IR에 확정적 지혈을 연락하지 않음 — 수혈은 시간을 벌 뿐', type:'err' });
+    if (S.arrestT != null) fb.push({ t:S.arrestT, text:'출혈성 쇼크가 PEA arrest로 진행 — 보상기에 혈액과 확정적 지혈이 필요했음', type:'err' });
+    else if (S.flags.wasDecomp) fb.push({ t:S.t, text:'보상이 무너질 때까지 혈액·지혈이 늦음 — 젊은 환자의 혈압은 마지막에 떨어짐', type:'warn' });
   }
   if (S.sc.tension && S.tx.ctube == null) fb.push({ t:S.t, text:'Needle 후 확정적 감압(finger thoracostomy·chest tube)이 없음 — needle은 임시 조치', type:'warn' });
   if (S.ward && !S.sc.perf && !S.capno && S.capnoAt == null) fb.push({ t:S.t, text:'병동 arrest에서 capnography를 요청하지 않음 — 압박 질과 ROSC를 EtCO₂로 볼 수 있게 일찍 요청', type:'warn' });
